@@ -84,6 +84,7 @@ class PendingVerificationGroup {
   final int jobworkReturnId;
   final int serialNo;
   final String date;
+  final String time; // NEW
   final String jobworkerName;
   final String category;
   final List<PendingVerificationItem> details;
@@ -92,6 +93,7 @@ class PendingVerificationGroup {
     required this.jobworkReturnId,
     required this.serialNo,
     required this.date,
+    this.time = '',
     required this.jobworkerName,
     required this.category,
     required this.details,

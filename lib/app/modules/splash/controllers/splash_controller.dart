@@ -27,7 +27,7 @@ class SplashController extends GetxController {
     // }
 
     final elapsed = DateTime.now().difference(startedAt);
-    const minSplash = Duration(seconds: 3);
+    const minSplash = Duration(seconds: 4);
     final remaining = minSplash - elapsed;
     if (remaining > Duration.zero) {
       _navigationTimer?.cancel();

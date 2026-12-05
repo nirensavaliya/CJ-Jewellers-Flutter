@@ -24,7 +24,7 @@ class AdminHomePlaceholder extends StatelessWidget {
         leadingWidth: 56,
         leading: const Padding(
           padding: EdgeInsets.only(left: 10, top: 8, bottom: 8),
-          child: CjLogoMark(size: 40, showSparkles: false),
+          child: CjLogoHome(size: 40, showSparkles: false),
         ),
         titleSpacing: 4,
         title: Column(
@@ -37,7 +37,7 @@ class AdminHomePlaceholder extends StatelessWidget {
                 fontFamily: FontFamily.semiBold,
                 fontSize: 10,
                 letterSpacing: 3,
-                color: AppColor.classicGold,
+                color: AppColor.cream,
               ),
             ),
             const SizedBox(height: 3),
@@ -421,7 +421,7 @@ class _HomeScaffold extends StatelessWidget {
                   ),
                   Row(
                     children: [
-                      const CjLogoMark(size: 46, showSparkles: false),
+                      const CjLogoHome(size: 46, showSparkles: false),
                       const SizedBox(width: 14),
                       Expanded(
                         child: Column(

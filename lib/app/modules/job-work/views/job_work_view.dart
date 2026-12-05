@@ -78,7 +78,9 @@ class JobWorkView extends GetView<JobWorkController> {
                           labelStyle: TextStyle(
                             fontFamily: FontFamily.semiBold,
                             fontSize: 12,
-                            color: AppColor.navy,
+                            color: controller.selectedFilter == filter
+                                ? AppColor.cream
+                                : AppColor.navy,
                           ),
                           side: BorderSide(
                             color: AppColor.goldDark.withOpacity(0.45),

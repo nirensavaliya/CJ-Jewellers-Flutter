@@ -527,7 +527,7 @@ class _EntryRow extends StatelessWidget {
             style: TextStyle(
               fontFamily: FontFamily.bold,
               fontSize: 16,
-              color: highlight ? AppColor.goldLight : AppColor.navy,
+              color: highlight ? AppColor.black : AppColor.navy,
             ),
           ),
         ],

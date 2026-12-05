@@ -4,13 +4,16 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart' hide FormData;
+import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:cj_jewellers/app/api_common/api_function.dart';
 import 'package:cj_jewellers/app/commons/all.dart';
 import 'package:cj_jewellers/app/commons/get_storage_data.dart';
 import 'package:cj_jewellers/app/modules/bottom_bar/model/get_item_list.dart';
 import 'package:cj_jewellers/app/modules/job-work/model/job_work_model.dart';
 import 'package:cj_jewellers/app/modules/job-work/model/jobwork_category_model.dart';
+import 'package:cj_jewellers/app/modules/job-work/model/jobwork_issue_line.dart';
 import 'package:cj_jewellers/app/modules/job-work/model/jobwork_issue_list_model.dart';
 import 'package:cj_jewellers/app/modules/job-work/model/jobworker_list_model.dart';
 import 'package:cj_jewellers/app/modules/quotation/model/new_serial_model.dart';
@@ -33,7 +36,9 @@ class JobWorkController extends GetxController {
   final List<JobworkerData> jobworkers = [];
   final List<JobworkCategoryData> categories = [];
   JobworkerData? selectedJobworker;
-  JobworkCategoryData? selectedCategory;
+  /// Multi category lines for SaveJobworkIssue
+  final List<JobWorkIssueLine> issueLines = [];
+  final ImagePicker _imagePicker = ImagePicker();
 
   static const List<String> filters = [
     'All',
@@ -59,32 +64,34 @@ class JobWorkController extends GetxController {
   JobWorkModel? editingJob;
   bool get isEditing => editingJob != null;
 
-  /// Update ke liye pehli issueDetail line ka id.
-  int editingIssueDetId = 0;
-
-
   // Add form ke controllers
   final dateController = TextEditingController();
   final serialController = TextEditingController();
   final itemNameController = TextEditingController();
-  final numberController = TextEditingController();
-  final pcsController = TextEditingController();
-  final rateController = TextEditingController();
-  final descriptionController = TextEditingController();
   final remarkController = TextEditingController();
 
   String selectedMaster = '';
   ItemData? selectedItem;
   Uint8List? signatureBytes;
+  /// Shared issue photo (camera/gallery) → har issueDetail.imageBase64
+  Uint8List? issueImageBytes;
+  String issueImageUrl = '';
 
-  int get formNumber =>
-      double.tryParse(numberController.text.trim())?.round() ?? 0;
-  int get formPcs =>
-      double.tryParse(pcsController.text.trim())?.round() ?? 0;
-  double get formRate => double.tryParse(rateController.text.trim()) ?? 0;
-  double get formAmount => formPcs * formRate;
-  int get formTotalQty => formPcs;
-  double get formTotalAmount => formAmount;
+  bool get hasIssueLocalImage =>
+      issueImageBytes != null && issueImageBytes!.isNotEmpty;
+
+  bool get hasIssueNetworkImage =>
+      issueImageUrl.startsWith('http://') ||
+          issueImageUrl.startsWith('https://');
+
+  int get formTotalQty =>
+      issueLines.fold(0, (sum, line) => sum + line.pcs);
+
+  double get formTotalAmount =>
+      issueLines.fold(0.0, (sum, line) => sum + line.amount);
+
+  Set<int> get selectedCategoryIds =>
+      issueLines.map((e) => e.category.jobworkCategoryId).toSet();
 
   String _fmtNum(num value) {
     if (value == value.roundToDouble()) return value.round().toString();
@@ -113,7 +120,7 @@ class JobWorkController extends GetxController {
         if (data is List) {
           returns.addAll(
             data.map(
-              (value) => JobWorkReturnRecord.fromJson(
+                  (value) => JobWorkReturnRecord.fromJson(
                 Map<String, dynamic>.from(value as Map),
               ),
             ),
@@ -178,26 +185,42 @@ class JobWorkController extends GetxController {
   String _todayDisplay() => DateFormat('dd/MM/yyyy').format(DateTime.now());
 
   /// Calendar day only — IST me toUtc() se date peeche na chale
-  String _apiDateString(DateTime d) =>
-      DateTime.utc(d.year, d.month, d.day).toIso8601String();
+  String _apiDateString(DateTime formDate) {
+    final now = DateTime.now();
+    final local = DateTime(
+      formDate.year,
+      formDate.month,
+      formDate.day,
+      now.hour,
+      now.minute,
+      now.second,
+      now.millisecond,
+    );
+    return local.toUtc().toIso8601String();
+  }
+
+
+  void _clearIssueLines() {
+    for (final line in issueLines) {
+      line.dispose();
+    }
+    issueLines.clear();
+  }
 
   // ---------- Add form ki taiyari ----------
   void prepareAddForm() {
     editingJob = null;
-    editingIssueDetId = 0;
     dateController.text = _todayDisplay();
     serialController.clear();
     itemNameController.clear();
-    numberController.clear();
-    pcsController.clear();
-    rateController.clear();
-    descriptionController.clear();
     remarkController.clear();
     selectedMaster = '';
     selectedItem = null;
     selectedJobworker = null;
-    selectedCategory = null;
     signatureBytes = null;
+    issueImageBytes = null;
+    issueImageUrl = '';
+    _clearIssueLines();
     update();
 
     nextSerialNoApi();
@@ -219,13 +242,85 @@ class JobWorkController extends GetxController {
     update();
   }
 
-  void selectCategory(JobworkCategoryData? category) {
-    selectedCategory = category;
-    itemNameController.text = category?.jobworkCategoryName ?? '';
+  void onRateOrPcsChanged(String _) => update();
+
+  /// Multi category sync — selected ids ke hisaab se issue lines
+  void setSelectedCategories(Set<int> selectedIds) {
+    final keep = <JobWorkIssueLine>[];
+    for (final line in issueLines) {
+      if (selectedIds.contains(line.category.jobworkCategoryId)) {
+        keep.add(line);
+      } else {
+        line.dispose();
+      }
+    }
+    issueLines
+      ..clear()
+      ..addAll(keep);
+
+    for (final id in selectedIds) {
+      final exists =
+      issueLines.any((l) => l.category.jobworkCategoryId == id);
+      if (exists) continue;
+      final match =
+      categories.where((c) => c.jobworkCategoryId == id).toList();
+      if (match.isEmpty) continue;
+      issueLines.add(JobWorkIssueLine(category: match.first));
+    }
+
+    issueLines.sort(
+          (a, b) =>
+          a.category.jobworkCategoryName.compareTo(b.category.jobworkCategoryName),
+    );
     update();
   }
 
-  void onRateOrPcsChanged(String _) => update();
+  void removeIssueLine(int index) {
+    if (index < 0 || index >= issueLines.length) return;
+    issueLines.removeAt(index).dispose();
+    update();
+  }
+
+  Future<void> pickIssueImage(ImageSource source) async {
+    if (source == ImageSource.camera) {
+      final status = await Permission.camera.request();
+      if (!status.isGranted) {
+        AppToast.warning('Camera permission is required');
+        if (status.isPermanentlyDenied) await openAppSettings();
+        return;
+      }
+    } else {
+      final photos = await Permission.photos.request();
+      if (!photos.isGranted && !photos.isLimited) {
+        await Permission.storage.request();
+      }
+    }
+
+    try {
+      final file = await _imagePicker.pickImage(
+        source: source,
+        imageQuality: 75,
+        maxWidth: 1600,
+      );
+      if (file == null) return;
+      final bytes = await file.readAsBytes();
+      if (bytes.isEmpty) {
+        AppToast.error('Could not read image');
+        return;
+      }
+      issueImageBytes = bytes;
+      issueImageUrl = '';
+      update();
+    } catch (e) {
+      AppToast.error('Image pick failed: $e');
+    }
+  }
+
+  void clearIssueImage() {
+    issueImageBytes = null;
+    issueImageUrl = '';
+    update();
+  }
 
   /// ---------- Edit: pehle APIs, phir screen ----------
   Future<void> openEditForm(JobWorkModel job) async {
@@ -236,17 +331,14 @@ class JobWorkController extends GetxController {
     }
 
     editingJob = job;
-    editingIssueDetId = 0;
     signatureBytes = null;
+    issueImageBytes = null;
+    issueImageUrl = '';
     selectedJobworker = null;
-    selectedCategory = null;
     dateController.clear();
     serialController.clear();
-    numberController.clear();
-    pcsController.clear();
-    rateController.clear();
-    descriptionController.clear();
     remarkController.clear();
+    _clearIssueLines();
     update();
 
     await Future.wait([
@@ -317,29 +409,38 @@ class JobWorkController extends GetxController {
       selectJobworker(worker);
     }
 
-    if (detail.issueDetail.isNotEmpty) {
-      final line = detail.issueDetail.first;
-      editingIssueDetId = line.jobworkIssueDetId;
-      numberController.text = _fmtNum(line.number);
-      pcsController.text = _fmtNum(line.pcs);
-      rateController.text = _fmtNum(line.rate);
-      descriptionController.text = line.description;
-
+    _clearIssueLines();
+    for (final line in detail.issueDetail) {
+      JobworkCategoryData cat;
       final catMatch = categories
           .where((c) => c.jobworkCategoryId == line.jobworkCategoryId)
           .toList();
       if (catMatch.isNotEmpty) {
-        selectCategory(catMatch.first);
-      } else if (line.jobworkCategoryId > 0) {
-        final cat = JobworkCategoryData(
+        cat = catMatch.first;
+      } else {
+        cat = JobworkCategoryData(
           jobworkCategoryId: line.jobworkCategoryId,
           jobworkCategoryName: line.jobworkCategory,
         );
-        if (!categories
-            .any((c) => c.jobworkCategoryId == cat.jobworkCategoryId)) {
+        if (line.jobworkCategoryId > 0 &&
+            !categories.any((c) => c.jobworkCategoryId == cat.jobworkCategoryId)) {
           categories.add(cat);
         }
-        selectCategory(cat);
+      }
+
+      issueLines.add(
+        JobWorkIssueLine(
+          category: cat,
+          issueDetId: line.jobworkIssueDetId,
+          number: _fmtNum(line.number),
+          pcs: _fmtNum(line.pcs),
+          rate: _fmtNum(line.rate),
+          description: line.description,
+        ),
+      );
+      final img = line.imageBase64.trim();
+      if (issueImageUrl.isEmpty && img.startsWith('http')) {
+        issueImageUrl = img;
       }
     }
 
@@ -396,7 +497,7 @@ class JobWorkController extends GetxController {
               const SizedBox(height: 10),
               Text(
                 'Are you sure you want to delete JW-${job.serialNo}'
-                '${job.jobMaster.isEmpty ? '' : ' (${job.jobMaster})'}?',
+                    '${job.jobMaster.isEmpty ? '' : ' (${job.jobMaster})'}?',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 13,
@@ -575,7 +676,7 @@ class JobWorkController extends GetxController {
           ..clear()
           ..addAll(
             (model.data ?? []).map(
-              (e) => JobWorkModel.fromIssueListItem({
+                  (e) => JobWorkModel.fromIssueListItem({
                 'jobworkIssueId': e.jobworkIssueId,
                 'serialNo': e.serialNo,
                 'date': e.date,
@@ -617,7 +718,7 @@ class JobWorkController extends GetxController {
   DateTime? _parseFormDate() {
     try {
       final parsed =
-          DateFormat('dd/MM/yyyy').parse(dateController.text.trim());
+      DateFormat('dd/MM/yyyy').parse(dateController.text.trim());
       return DateTime(parsed.year, parsed.month, parsed.day);
     } catch (_) {
       return null;
@@ -671,21 +772,25 @@ class JobWorkController extends GetxController {
       AppToast.warning('Please select Job Worker');
       return;
     }
-    if (selectedCategory == null) {
-      AppToast.warning('Please select Job Work Category');
+    if (issueLines.isEmpty) {
+      AppToast.warning('Please select at least one Category');
       return;
     }
-    if (formNumber <= 0) {
-      AppToast.warning('Please enter Number');
-      return;
-    }
-    if (formPcs <= 0) {
-      AppToast.warning('Please enter Pcs');
-      return;
-    }
-    if (formRate <= 0) {
-      AppToast.warning('Please enter Rate');
-      return;
+    for (var i = 0; i < issueLines.length; i++) {
+      final line = issueLines[i];
+      final label = line.category.jobworkCategoryName;
+      if (line.number <= 0) {
+        AppToast.warning('Enter Number for $label');
+        return;
+      }
+      if (line.pcs <= 0) {
+        AppToast.warning('Enter Pcs for $label');
+        return;
+      }
+      if (line.rate <= 0) {
+        AppToast.warning('Enter Rate for $label');
+        return;
+      }
     }
 
     final now = DateTime.now();
@@ -696,7 +801,27 @@ class JobWorkController extends GetxController {
     }
     final serialNo = int.tryParse(serialController.text.trim()) ?? 0;
     final signBase64 =
-        signatureBytes == null ? '' : base64Encode(signatureBytes!);
+    signatureBytes == null ? '' : base64Encode(signatureBytes!);
+
+    final imageBase64 =
+    hasIssueLocalImage ? base64Encode(issueImageBytes!) : '';
+    print('imageBase64---${imageBase64}');
+
+    final details = issueLines.map((line) {
+      final desc = line.descriptionController.text.trim();
+      return {
+        'jobworkIssueDetId': isEditing ? line.issueDetId : 0,
+        'jobworkCategoryId': line.category.jobworkCategoryId,
+        'jobworkCategory': line.category.jobworkCategoryName,
+        'number': line.number,
+        'pcs': line.pcs,
+        'rate': line.rate,
+        'amount': line.amount,
+        'description':
+        desc.isEmpty ? line.category.jobworkCategoryName : desc,
+        'imageBase64': imageBase64,
+      };
+    }).toList();
 
     final body = {
       'date': _apiDateString(formDate),
@@ -707,21 +832,7 @@ class JobWorkController extends GetxController {
       'signBase64string': signBase64,
       'totalQty': formTotalQty,
       'totalAmount': formTotalAmount,
-      'issueDetail': [
-        {
-          'jobworkIssueDetId': isEditing ? editingIssueDetId : 0,
-          'jobworkCategoryId': selectedCategory!.jobworkCategoryId,
-          'jobworkCategory': selectedCategory!.jobworkCategoryName,
-          'number': formNumber,
-          'pcs': formPcs,
-          'rate': formRate,
-          'amount': formAmount,
-          'description': descriptionController.text.trim().isEmpty
-              ? selectedCategory!.jobworkCategoryName
-              : descriptionController.text.trim(),
-          'imageBase64': '',
-        },
-      ],
+      'issueDetail': details,
     };
 
     print('saveJob--------${body}');
@@ -746,7 +857,7 @@ class JobWorkController extends GetxController {
       final model = JobworkIssueSaveResponse.fromJson(responseData);
       if (model.statusCode == 200) {
         editingJob = null;
-        editingIssueDetId = 0;
+        _clearIssueLines();
         if (context.mounted) Navigator.of(context).pop();
         AppToast.success(
           model.responseMsg ??
@@ -764,7 +875,7 @@ class JobWorkController extends GetxController {
     }
   }
 
-   /// ---------- Return Verify (Admin) ----------
+  /// ---------- Return Verify (Admin) ----------
   bool get canVerifyReturn =>
       GetStorageData.readBoolean(GetStorageData.isAdmin);
 
@@ -788,11 +899,8 @@ class JobWorkController extends GetxController {
     dateController.dispose();
     serialController.dispose();
     itemNameController.dispose();
-    numberController.dispose();
-    pcsController.dispose();
-    rateController.dispose();
-    descriptionController.dispose();
     remarkController.dispose();
+    _clearIssueLines();
     super.onClose();
   }
 

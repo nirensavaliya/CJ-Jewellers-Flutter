@@ -49,6 +49,7 @@ class JobWorkVerifyController extends GetxController {
         jobworkReturnId: e.key,
         serialNo: first.serialNo,
         date: _formatDate(first.date),
+        time: _formatTime(first.date), // NEW
         jobworkerName: first.jobworkerName,
         category: first.jobworkCategory.isEmpty
             ? 'Job Work Return'
@@ -64,6 +65,15 @@ class JobWorkVerifyController extends GetxController {
       return DateFormat('dd/MM/yyyy').format(DateTime.parse(raw));
     } catch (_) {
       return raw;
+    }
+  }
+
+  String _formatTime(String raw) {
+    if (raw.isEmpty) return '';
+    try {
+      return DateFormat('hh:mm a').format(DateTime.parse(raw).toLocal());
+    } catch (_) {
+      return '';
     }
   }
 

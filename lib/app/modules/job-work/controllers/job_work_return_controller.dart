@@ -743,10 +743,18 @@ class JobWorkReturnController extends GetxController {
     DateTime formDate;
     try {
       final parsed =
-          DateFormat('dd/MM/yyyy').parse(dateController.text.trim());
-      formDate = DateTime(parsed.year, parsed.month, parsed.day);
+      DateFormat('dd/MM/yyyy').parse(dateController.text.trim());
+      formDate = DateTime(
+        parsed.year,
+        parsed.month,
+        parsed.day,
+        now.hour,
+        now.minute,
+        now.second,
+        now.millisecond,
+      );
     } catch (_) {
-      formDate = DateTime(now.year, now.month, now.day);
+      formDate = now;
       dateController.text = DateFormat('dd/MM/yyyy').format(formDate);
     }
     final serialNo = int.tryParse(serialController.text.trim()) ?? 0;
@@ -771,8 +779,7 @@ class JobWorkReturnController extends GetxController {
     }).toList();
 
     final body = {
-      'date': DateTime.utc(formDate.year, formDate.month, formDate.day)
-          .toIso8601String(),
+      'date': formDate.toUtc().toIso8601String(),
       'serialNo': serialNo,
       'jobworkerId': jobworkerId,
       'jobworkerName': jobworkerName,

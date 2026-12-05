@@ -248,9 +248,21 @@ class _JobWorkVerifyViewState extends State<JobWorkVerifyView> {
                   ),
                 ),
                 const SizedBox(width: 8),
-                Text(
-                  group.date,
-                  style: const TextStyle(fontSize: 11, color: Colors.black45),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      group.date,
+                      style: const TextStyle(fontSize: 11, color: Colors.black45),
+                    ),
+                    if (group.time.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        group.time,
+                        style: const TextStyle(fontSize: 10, color: Colors.black38),
+                      ),
+                    ],
+                  ],
                 ),
               ],
             ),

@@ -3,9 +3,11 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:cj_jewellers/app/commons/all.dart';
 import 'package:cj_jewellers/app/modules/bottom_bar/model/get_item_list.dart';
 import 'package:cj_jewellers/app/modules/job-work/controllers/job_work_controller.dart';
+import 'package:cj_jewellers/app/modules/job-work/model/jobwork_issue_line.dart';
 
 class AddJobWorkView extends GetView<JobWorkController> {
   const AddJobWorkView({super.key});
@@ -54,10 +56,10 @@ class AddJobWorkView extends GetView<JobWorkController> {
                   items: controller.jobworkers
                       .map(
                         (w) => DropdownMenuItem<int>(
-                          value: w.jobworkerId,
-                          child: Text(w.jobworkerName),
-                        ),
-                      )
+                      value: w.jobworkerId,
+                      child: Text('${w.jobworkerName} ${w.mobileNumber}'),
+                    ),
+                  )
                       .toList(),
                   onChanged: (id) {
                     final match = controller.jobworkers
@@ -70,105 +72,91 @@ class AddJobWorkView extends GetView<JobWorkController> {
                   decoration: _decoration(),
                 ),
                 const SizedBox(height: 16),
-                _label('Job Work Category'),
-                DropdownButtonFormField<int>(
-                  value: controller.selectedCategory?.jobworkCategoryId,
-                  hint: const Text('Select Category'),
-                  items: controller.categories
-                      .map(
-                        (c) => DropdownMenuItem<int>(
-                          value: c.jobworkCategoryId,
-                          child: Text(c.jobworkCategoryName),
-                        ),
-                      )
-                      .toList(),
-                  onChanged: (id) {
-                    final match = controller.categories
-                        .where((c) => c.jobworkCategoryId == id)
-                        .toList();
-                    controller.selectCategory(
-                      match.isEmpty ? null : match.first,
+                Row(
+                  children: [
+                    Expanded(child: _label('Job Work Category')),
+                    TextButton.icon(
+                      onPressed: () => _openCategoryMultiSelect(context),
+                      icon: const Icon(Icons.checklist_rounded, size: 18),
+                      label: Text(
+                        controller.issueLines.isEmpty
+                            ? 'Select'
+                            : '${controller.issueLines.length} selected',
+                        style: TextStyle(fontFamily: FontFamily.semiBold),
+                      ),
+                      style: TextButton.styleFrom(
+                        foregroundColor: AppColor.goldDark,
+                      ),
+                    ),
+                  ],
+                ),
+                if (controller.issueLines.isEmpty)
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 16,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: Colors.black.withOpacity(0.10),
+                      ),
+                    ),
+                    child: Text(
+                      'Select one or more categories',
+                      style: TextStyle(
+                        color: AppColor.navy.withOpacity(0.45),
+                        fontFamily: FontFamily.medium,
+                      ),
+                    ),
+                  )
+                else
+                  ...List.generate(controller.issueLines.length, (index) {
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: _IssueLineCard(
+                        line: controller.issueLines[index],
+                        decoration: _decoration(),
+                        onChanged: controller.onRateOrPcsChanged,
+                        onRemove: () => controller.removeIssueLine(index),
+                      ),
                     );
-                  },
-                  decoration: _decoration(),
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _field(
-                        label: 'Number',
-                        controller: controller.numberController,
-                        keyboardType: TextInputType.number,
-                        hint: '0',
-                      ),
+                  }),
+                if (controller.issueLines.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
                     ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: _field(
-                        label: 'Pcs',
-                        controller: controller.pcsController,
-                        keyboardType: TextInputType.number,
-                        hint: '0',
-                        onChanged: controller.onRateOrPcsChanged,
-                      ),
+                    decoration: BoxDecoration(
+                      color: AppColor.navy.withOpacity(0.04),
+                      borderRadius: BorderRadius.circular(12),
                     ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _field(
-                        label: 'Rate',
-                        controller: controller.rateController,
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                        hint: '0',
-                        onChanged: controller.onRateOrPcsChanged,
-                      ),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          _label('Amount'),
-                          Container(
-                            width: double.infinity,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 14,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(
-                                color: Colors.black.withOpacity(0.10),
-                              ),
-                            ),
-                            child: Text(
-                              controller.formAmount.toStringAsFixed(2),
-                              style: TextStyle(
-                                fontFamily: FontFamily.semiBold,
-                                fontSize: 14.5,
-                                color: AppColor.navy,
-                              ),
-                            ),
+                    child: Row(
+                      children: [
+                        Text(
+                          'Total Qty: ${controller.formTotalQty}',
+                          style: TextStyle(
+                            fontFamily: FontFamily.semiBold,
+                            color: AppColor.navy,
                           ),
-                        ],
-                      ),
+                        ),
+                        const Spacer(),
+                        Text(
+                          'Amount: ${controller.formTotalAmount.toStringAsFixed(2)}',
+                          style: TextStyle(
+                            fontFamily: FontFamily.semiBold,
+                            color: AppColor.goldDark,
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                _field(
-                  label: 'Description',
-                  controller: controller.descriptionController,
-                  hint: 'Item description',
-                  maxLines: 1,
-                ),
+                  ),
+                ],
                 const SizedBox(height: 16),
                 _field(
                   label: 'Remark',
@@ -176,6 +164,134 @@ class AddJobWorkView extends GetView<JobWorkController> {
                   hint: 'Enter remark',
                   maxLines: 1,
                 ),
+                const SizedBox(height: 22),
+
+                // ---------- Photo (signature ke neeche) ----------
+                _label('Photo'),
+                const SizedBox(height: 8),
+                if (controller.hasIssueLocalImage ||
+                    controller.hasIssueNetworkImage)
+                  Stack(
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(14),
+                        child: controller.hasIssueLocalImage
+                            ? Image.memory(
+                          controller.issueImageBytes!,
+                          height: 175,
+                          width: double.infinity,
+                          fit: BoxFit.cover,
+                        )
+                            : Image.network(
+                          controller.issueImageUrl,
+                          height: 175,
+                          width: double.infinity,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, error, __) {
+                            debugPrint('Issue image error: $error');
+                            return Container(
+                              height: 175,
+                              alignment: Alignment.center,
+                              color: Colors.black12,
+                              child: const Text('Image load failed'),
+                            );
+                          },
+                        ),
+                      ),
+                      Positioned(
+                        top: 8,
+                        right: 8,
+                        child: Material(
+                          color: Colors.black54,
+                          borderRadius: BorderRadius.circular(20),
+                          child: InkWell(
+                            onTap: controller.clearIssueImage,
+                            borderRadius: BorderRadius.circular(20),
+                            child: const Padding(
+                              padding: EdgeInsets.all(6),
+                              child: Icon(
+                                Icons.close,
+                                size: 16,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  )
+                else
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () => controller.pickIssueImage(
+                            ImageSource.camera,
+                          ),
+                          icon: const Icon(Icons.photo_camera_outlined),
+                          label: const Text('Camera'),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppColor.goldDark,
+                            side: BorderSide(
+                              color: AppColor.goldDark.withOpacity(0.55),
+                            ),
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () => controller.pickIssueImage(
+                            ImageSource.gallery,
+                          ),
+                          icon: const Icon(Icons.photo_library_outlined),
+                          label: const Text('Gallery'),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppColor.goldDark,
+                            side: BorderSide(
+                              color: AppColor.goldDark.withOpacity(0.55),
+                            ),
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                if (controller.hasIssueLocalImage ||
+                    controller.hasIssueNetworkImage) ...[
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      TextButton.icon(
+                        onPressed: () =>
+                            controller.pickIssueImage(ImageSource.camera),
+                        icon: const Icon(Icons.photo_camera_outlined, size: 16),
+                        label: const Text('Camera'),
+                        style: TextButton.styleFrom(
+                          foregroundColor: AppColor.goldDark,
+                        ),
+                      ),
+                      TextButton.icon(
+                        onPressed: () =>
+                            controller.pickIssueImage(ImageSource.gallery),
+                        icon:
+                        const Icon(Icons.photo_library_outlined, size: 16),
+                        label: const Text('Gallery'),
+                        style: TextButton.styleFrom(
+                          foregroundColor: AppColor.goldDark,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+
                 const SizedBox(height: 22),
 
                 // ---------- Signature ----------
@@ -224,21 +340,21 @@ class AddJobWorkView extends GetView<JobWorkController> {
                         Center(
                           child: controller.signatureBytes != null
                               ? Image.memory(
-                                  controller.signatureBytes!,
-                                  height: 84,
-                                  fit: BoxFit.contain,
-                                )
+                            controller.signatureBytes!,
+                            height: 84,
+                            fit: BoxFit.contain,
+                          )
                               : Image.network(
-                                  controller.editingJob!.signImageUrl,
-                                  height: 84,
-                                  fit: BoxFit.contain,
-                                  errorBuilder: (_, __, ___) => Text(
-                                    'Signature',
-                                    style: TextStyle(
-                                      color: AppColor.navy.withOpacity(0.45),
-                                    ),
-                                  ),
-                                ),
+                            controller.editingJob!.signImageUrl,
+                            height: 84,
+                            fit: BoxFit.contain,
+                            errorBuilder: (_, __, ___) => Text(
+                              'Signature',
+                              style: TextStyle(
+                                color: AppColor.navy.withOpacity(0.45),
+                              ),
+                            ),
+                          ),
                         ),
                         Positioned(
                           top: 0,
@@ -269,6 +385,8 @@ class AddJobWorkView extends GetView<JobWorkController> {
                       color: AppColor.navy.withOpacity(0.5),
                     ),
                   ),
+
+
               ],
             ),
           ),
@@ -409,6 +527,329 @@ class AddJobWorkView extends GetView<JobWorkController> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (_) => const _ItemSelectSheet(),
+    );
+  }
+
+  void _openCategoryMultiSelect(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (_) => const _CategoryMultiSelectSheet(),
+    );
+  }
+
+}
+
+class _IssueLineCard extends StatelessWidget {
+  const _IssueLineCard({
+    required this.line,
+    required this.decoration,
+    required this.onChanged,
+    required this.onRemove,
+  });
+
+  final JobWorkIssueLine line;
+  final InputDecoration decoration;
+  final ValueChanged<String> onChanged;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColor.goldDark.withOpacity(0.28)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  line.category.jobworkCategoryName,
+                  style: TextStyle(
+                    fontFamily: FontFamily.semiBold,
+                    fontSize: 14.5,
+                    color: AppColor.navy,
+                  ),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Remove',
+                onPressed: onRemove,
+                icon: const Icon(Icons.close_rounded, size: 20),
+                color: Colors.red.shade400,
+                visualDensity: VisualDensity.compact,
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: _miniField(
+                  label: 'Number',
+                  controller: line.numberController,
+                  keyboardType: TextInputType.number,
+                  onChanged: onChanged,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _miniField(
+                  label: 'Pcs',
+                  controller: line.pcsController,
+                  keyboardType: TextInputType.number,
+                  onChanged: onChanged,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: _miniField(
+                  label: 'Rate',
+                  controller: line.rateController,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  onChanged: onChanged,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Amount',
+                      style: TextStyle(
+                        fontFamily: FontFamily.semiBold,
+                        fontSize: 12,
+                        color: AppColor.navy,
+                      ),
+                    ),
+                    const SizedBox(height: 7),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 14,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColor.cream,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: Colors.black.withOpacity(0.08),
+                        ),
+                      ),
+                      child: Text(
+                        line.amount.toStringAsFixed(2),
+                        style: TextStyle(
+                          fontFamily: FontFamily.semiBold,
+                          color: AppColor.navy,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          _miniField(
+            label: 'Description',
+            controller: line.descriptionController,
+            hint: 'Item description',
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _miniField({
+    required String label,
+    required TextEditingController controller,
+    String? hint,
+    TextInputType? keyboardType,
+    ValueChanged<String>? onChanged,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: TextStyle(
+            fontFamily: FontFamily.semiBold,
+            fontSize: 12,
+            color: AppColor.navy,
+          ),
+        ),
+        const SizedBox(height: 7),
+        TextFormField(
+          controller: controller,
+          keyboardType: keyboardType,
+          onChanged: onChanged,
+          cursorColor: AppColor.goldDark,
+          style: TextStyle(
+            fontFamily: FontFamily.medium,
+            fontSize: 14,
+            color: AppColor.navy,
+          ),
+          decoration: decoration.copyWith(
+            hintText: hint ?? '0',
+            hintStyle: const TextStyle(color: Colors.black38),
+            contentPadding:
+            const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _CategoryMultiSelectSheet extends StatefulWidget {
+  const _CategoryMultiSelectSheet();
+
+  @override
+  State<_CategoryMultiSelectSheet> createState() =>
+      _CategoryMultiSelectSheetState();
+}
+
+class _CategoryMultiSelectSheetState extends State<_CategoryMultiSelectSheet> {
+  late Set<int> _selected;
+  String _query = '';
+
+  @override
+  void initState() {
+    super.initState();
+    final c = Get.find<JobWorkController>();
+    _selected = Set<int>.from(c.selectedCategoryIds);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = Get.find<JobWorkController>();
+    final q = _query.trim().toLowerCase();
+    final list = controller.categories.where((c) {
+      if (q.isEmpty) return true;
+      return c.jobworkCategoryName.toLowerCase().contains(q);
+    }).toList();
+
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColor.cream
+      ),
+      child: SafeArea(
+        child: Padding(
+          padding: EdgeInsets.only(
+            left: 16,
+            right: 16,
+            top: 12,
+            bottom: MediaQuery.of(context).viewInsets.bottom + 16,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: Colors.black26,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'Select Categories',
+                style: TextStyle(
+                  fontFamily: FontFamily.semiBold,
+                  fontSize: 16,
+                  color: AppColor.navy,
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                onChanged: (v) => setState(() => _query = v),
+                decoration: InputDecoration(
+                  hintText: 'Search category...',
+                  prefixIcon: const Icon(Icons.search, color: AppColor.goldDark),
+                  filled: true,
+                  fillColor: Colors.white,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: MediaQuery.of(context).size.height * 0.45,
+                ),
+                child: list.isEmpty
+                    ? const Padding(
+                  padding: EdgeInsets.all(24),
+                  child: Text('No categories found'),
+                )
+                    : ListView.builder(
+                  shrinkWrap: true,
+                  itemCount: list.length,
+                  itemBuilder: (_, i) {
+                    final cat = list[i];
+                    final checked =
+                    _selected.contains(cat.jobworkCategoryId);
+                    return CheckboxListTile(
+                      value: checked,
+                      activeColor: AppColor.navy,
+                      title: Text(cat.jobworkCategoryName),
+                      controlAffinity: ListTileControlAffinity.leading,
+                      onChanged: (v) {
+                        setState(() {
+                          if (v == true) {
+                            _selected.add(cat.jobworkCategoryId);
+                          } else {
+                            _selected.remove(cat.jobworkCategoryId);
+                          }
+                        });
+                      },
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                height: 48,
+                child: ElevatedButton(
+                  onPressed: () {
+                    controller.setSelectedCategories(_selected);
+                    Navigator.pop(context);
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColor.navy,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  child: Text(
+                    'Done (${_selected.length})',
+                    style: TextStyle(fontFamily: FontFamily.semiBold),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -703,7 +1144,7 @@ class _SignatureDialogState extends State<_SignatureDialog> {
             ),
           ),
           child: const Text('Cancel',style: TextStyle(
-            color: Colors.black
+              color: Colors.black
           ),),
         ),
 
@@ -727,7 +1168,7 @@ class _SignatureDialogState extends State<_SignatureDialog> {
             ),
           ),
           child: const Text('Clear',style: TextStyle(
-            fontWeight: FontWeight.w500
+              fontWeight: FontWeight.w500
           ),),
         ),
 

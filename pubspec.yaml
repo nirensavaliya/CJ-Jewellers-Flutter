@@ -56,6 +56,8 @@ dependencies:
   path: ^1.9.0
   telephony_info_plus: ^0.0.2
   change_app_package_name: ^1.5.0
+  image_picker: ^1.2.4
+
 
 dev_dependencies:
   flutter_test:
@@ -72,11 +74,11 @@ dev_dependencies:
 flutter_launcher_icons:
   android: true
   ios: true
-  image_path: "assets/images/app_icon.png"
-  adaptive_icon_background: "#0D1117"
-  adaptive_icon_foreground: "assets/images/app_icon.png"
+  image_path: "assets/images/app_icon_medium.png"
+  adaptive_icon_background: "#F3EEF0"
+  adaptive_icon_foreground: "assets/images/app_icon_medium.png"
   remove_alpha_ios: true
-  background_color_ios: "#0D1117"
+  background_color_ios: "#F3EEF0"
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec

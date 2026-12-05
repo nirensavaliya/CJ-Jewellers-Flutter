@@ -81,7 +81,7 @@ class _ZLogoLoaderState extends State<ZLogoLoader>
                   padding: const EdgeInsets.all(11),
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: AppColor.navy,
+                    color: AppColor.cream,
                     border: Border.all(color: AppColor.gold, width: 1.2),
                     boxShadow: [
                       BoxShadow(
