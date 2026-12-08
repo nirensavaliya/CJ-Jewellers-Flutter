@@ -33,9 +33,9 @@ class LoginController extends GetxController with CodeAutoFill {
   TextEditingController OtpController = TextEditingController();
   final RxString serverOtp = ''.obs;
   final RxString demoToken = ''.obs;
-
+  String sentOtp = ""; // server se aaya OTP
   CompanyCodeController companyCodeController = Get.find<CompanyCodeController>();
-
+  String otpErrorMsg = ""; // send OTP API ka error message
 
   @override
   void onInit() {
@@ -121,7 +121,7 @@ class LoginController extends GetxController with CodeAutoFill {
       update();
 
       // Auto-verify if we're on the OTP screen and OTP is complete
-      if (isLogin.value && cleanOtp.length == 6) {
+      if (isLogin.value && cleanOtp == sentOtp) {
         print("🚀 AUTO-VERIFYING OTP...");
         autoVerifyOtp(cleanOtp);
       }
@@ -157,15 +157,16 @@ class LoginController extends GetxController with CodeAutoFill {
   }
 
   void verifyOtp(String enteredOtp) async {
-    print("VERIFYING OTP: $enteredOtp");
+    if (sentOtp.isEmpty || enteredOtp.trim() != sentOtp) {
+      AppToast.error("Invalid OTP. Please try again.");
+      return;
+    }
 
-    AppToast.success("Verifying OTP...");
-
-    GetStorageData.saveString(GetStorageData.isOtpVerified, "true");
+    AppToast.success("OTP verified successfully");
+    await GetStorageData.saveString(GetStorageData.isOtpVerified, "true");
 
     if (isEmployee == false) {
       setRole("Customer");
-      await GetStorageData.saveString(GetStorageData.isOtpVerified, "true");
       Get.offAllNamed(Routes.CUSTOMER_Main_VIEW);
     } else {
       await apiCallIsUserIsAdmin(Get.context!);
@@ -181,11 +182,20 @@ class LoginController extends GetxController with CodeAutoFill {
 
   void setCustomer() {
     isEmployee = false;
+    _resetOtp();
     update();
   }
 
   void setEmployee() {
     isEmployee = true;
+    _resetOtp();
+    update();
+  }
+
+  void _resetOtp() {
+    isLogin.value = false;
+    sentOtp = "";
+    otpController.clear();
     update();
   }
 
@@ -212,6 +222,9 @@ class LoginController extends GetxController with CodeAutoFill {
   }
 
   Future<void> apiCallSendOtp(BuildContext context) async {
+    sentOtp = "";
+    otpErrorMsg = "";
+
     FormData formData = FormData.fromMap({});
     final String apiUrl;
     if (isEmployee == true) {
@@ -234,10 +247,19 @@ class LoginController extends GetxController with CodeAutoFill {
       return;
     }
 
+    if (responseData['statusCode'] != 200) {
+      otpErrorMsg =
+          responseData['responseMsg']?.toString() ?? "Failed to send OTP";
+      AppToast.error(otpErrorMsg);
+      update();
+      return;
+    }
+
     OtpModel model = OtpModel.fromJson(responseData);
     if (model.statusCode == 200) {
       AppToast.success("OTP sent to your mobile");
       otp = model.data!.otp ?? "";
+      sentOtp = otp.trim();
       otpMsg = model.data!.otpResponse ?? "";
 
     await startOtpListening();
@@ -301,7 +323,7 @@ class LoginController extends GetxController with CodeAutoFill {
 
       final data = await APIFunction().apiCall(
           apiName:
-          "https://fraxinuswebapis.azurewebsites.net/api/User/UserLogin",
+          "${Constants.baseUrl}User/UserLogin",
           context: Get.context!,
           rawData: dataRaw,
           token: token);
@@ -377,7 +399,7 @@ class LoginController extends GetxController with CodeAutoFill {
     try {
       final data = await GetAPIFunction().apiCall(
         apiName:
-        'https://fraxinuswebapis.azurewebsites.net/api/User/Selectcompany/DE0909/7',
+        '${Constants.baseUrl}User/Selectcompany/VJ8550/182',
         context: context,
         params: formData,
       );

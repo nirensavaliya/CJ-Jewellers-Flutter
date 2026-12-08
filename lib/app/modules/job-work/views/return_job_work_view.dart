@@ -95,6 +95,33 @@ class ReturnJobWorkView extends GetView<JobWorkReturnController> {
                 ),
 
                 const SizedBox(height: 18),
+                if (controller.imageUrl.startsWith('http')) ...[
+                  Text(
+                    'Photo',
+                    style: TextStyle(
+                      fontFamily: FontFamily.semiBold,
+                      fontSize: 14,
+                      color: AppColor.navy,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(14),
+                    child: Image.network(
+                      controller.imageUrl, // ← yeh field controller me hai
+                      height: 160,
+                      width: double.infinity,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => Container(
+                        height: 160,
+                        alignment: Alignment.center,
+                        color: Colors.black12,
+                        child: const Text('Image load failed'),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                ],
                 Text(
                   'Remark',
                   style: TextStyle(

@@ -164,7 +164,9 @@ class JobworkIssueDetail {
       rate: (json['rate'] as num?) ?? 0,
       amount: (json['amount'] as num?) ?? 0,
       description: json['description']?.toString() ?? '',
-      imageBase64: json['imageBase64']?.toString() ?? '',
+      imageBase64: (json['imageBase64'] ?? json['imageUrl'] ?? json['imageurl'])
+          ?.toString() ??
+          '',
     );
   }
 }

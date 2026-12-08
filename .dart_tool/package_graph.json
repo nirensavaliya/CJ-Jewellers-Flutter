@@ -29,6 +29,7 @@
         "path",
         "permission_handler",
         "pinput",
+        "shimmer",
         "sms_autofill",
         "telephony_info_plus",
         "url_launcher"
@@ -75,6 +76,13 @@
         "stream_channel",
         "test_api",
         "vector_math"
+      ]
+    },
+    {
+      "name": "shimmer",
+      "version": "3.0.0",
+      "dependencies": [
+        "flutter"
       ]
     },
     {

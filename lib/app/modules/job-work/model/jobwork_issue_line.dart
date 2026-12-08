@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:cj_jewellers/app/modules/job-work/model/jobwork_category_model.dart';
 
@@ -9,6 +10,8 @@ class JobWorkIssueLine {
   final TextEditingController pcsController;
   final TextEditingController rateController;
   final TextEditingController descriptionController;
+  Uint8List? imageBytes; // naya photo (camera/gallery)
+  String imageUrl = '';  // edit me server wala photo
 
   JobWorkIssueLine({
     required this.category,
@@ -17,6 +20,8 @@ class JobWorkIssueLine {
     String pcs = '',
     String rate = '',
     String description = '',
+    this.imageBytes,
+    this.imageUrl = '',
   })  : numberController = TextEditingController(text: number),
         pcsController = TextEditingController(text: pcs),
         rateController = TextEditingController(text: rate),
@@ -30,6 +35,11 @@ class JobWorkIssueLine {
   double get rate => double.tryParse(rateController.text.trim()) ?? 0;
 
   double get amount => pcs * rate;
+
+  bool get hasLocalImage => imageBytes != null && imageBytes!.isNotEmpty;
+  bool get hasNetworkImage =>
+      imageUrl.startsWith('http://') || imageUrl.startsWith('https://');
+  bool get hasImage => hasLocalImage || hasNetworkImage;
 
   void dispose() {
     numberController.dispose();

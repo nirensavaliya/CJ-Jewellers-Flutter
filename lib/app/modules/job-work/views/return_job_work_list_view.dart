@@ -4,6 +4,9 @@ import 'package:cj_jewellers/app/commons/all.dart';
 import 'package:cj_jewellers/app/modules/job-work/controllers/job_work_return_controller.dart';
 import 'package:cj_jewellers/app/modules/job-work/model/job_work_model.dart';
 import 'package:cj_jewellers/app/modules/job-work/model/jobwork_issue_pending_model.dart';
+import 'package:shimmer/shimmer.dart';
+
+import '../../../commons/preview_image.dart';
 
 /// Customer Return list — Pending (IssuePendingList) / Returned tabs.
 class ReturnJobWorkListView extends GetView<JobWorkReturnController> {
@@ -289,12 +292,18 @@ class _PendingIssueCard extends StatelessWidget {
           Row(
             children: [
               if (item.imageUrl.startsWith('http'))
-                Image.network(
-                  item.imageUrl,
-                  width: 80,
-                  height: 30,
-                  fit: BoxFit.contain,
-                  errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                GestureDetector(
+                  onTap: () => showImagePreview(context, item.imageUrl,  item.jobworkCategory,),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: Image.network(
+                      item.imageUrl,
+                      width: 48,
+                      height: 48,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                    ),
+                  ),
                 ),
               const Spacer(),
               ElevatedButton.icon(
@@ -344,6 +353,7 @@ class _PendingIssueCard extends StatelessWidget {
     );
   }
 }
+
 
 class _ReturnedCard extends StatelessWidget {
   const _ReturnedCard({
@@ -437,12 +447,22 @@ class _ReturnedCard extends StatelessWidget {
             Row(
               children: [
                 if (record.hasNetworkSign)
-                  Image.network(
-                    record.signImageUrl,
-                    width: 80,
-                    height: 30,
-                    fit: BoxFit.contain,
-                    errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                  GestureDetector(
+                    onTap: () => showImagePreview(
+                      context,
+                      record.signImageUrl,
+                      record.itemName,
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: Image.network(
+                        record.signImageUrl,
+                        width: 48,
+                        height: 48,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                      ),
+                    ),
                   ),
                 const Spacer(),
                 _actionButton(

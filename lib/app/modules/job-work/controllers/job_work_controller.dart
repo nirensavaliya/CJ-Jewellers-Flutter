@@ -281,7 +281,7 @@ class JobWorkController extends GetxController {
     update();
   }
 
-  Future<void> pickIssueImage(ImageSource source) async {
+  Future<void> pickIssueImage(JobWorkIssueLine line, ImageSource source) async {
     if (source == ImageSource.camera) {
       final status = await Permission.camera.request();
       if (!status.isGranted) {
@@ -308,17 +308,18 @@ class JobWorkController extends GetxController {
         AppToast.error('Could not read image');
         return;
       }
-      issueImageBytes = bytes;
-      issueImageUrl = '';
+      line.imageBytes = bytes;
+      line.imageUrl = '';
       update();
     } catch (e) {
       AppToast.error('Image pick failed: $e');
     }
   }
 
-  void clearIssueImage() {
-    issueImageBytes = null;
-    issueImageUrl = '';
+
+  void clearIssueImage(JobWorkIssueLine line) {
+    line.imageBytes = null;
+    line.imageUrl = '';
     update();
   }
 
@@ -428,6 +429,7 @@ class JobWorkController extends GetxController {
         }
       }
 
+      final img = line.imageBase64.trim();
       issueLines.add(
         JobWorkIssueLine(
           category: cat,
@@ -436,12 +438,10 @@ class JobWorkController extends GetxController {
           pcs: _fmtNum(line.pcs),
           rate: _fmtNum(line.rate),
           description: line.description,
+          imageUrl: img.startsWith('http') ? img : '',
         ),
       );
-      final img = line.imageBase64.trim();
-      if (issueImageUrl.isEmpty && img.startsWith('http')) {
-        issueImageUrl = img;
-      }
+
     }
 
     // Network sign URL edit me re-draw optional; naya sign nahi to empty jayega
@@ -803,12 +803,33 @@ class JobWorkController extends GetxController {
     final signBase64 =
     signatureBytes == null ? '' : base64Encode(signatureBytes!);
 
-    final imageBase64 =
-    hasIssueLocalImage ? base64Encode(issueImageBytes!) : '';
-    print('imageBase64---${imageBase64}');
+    // final imageBase64 =
+    // hasIssueLocalImage ? base64Encode(issueImageBytes!) : '';
+    // print('imageBase64---${imageBase64}');
+    //
+    // final details = issueLines.map((line) {
+    //   final desc = line.descriptionController.text.trim();
+    //   return {
+    //     'jobworkIssueDetId': isEditing ? line.issueDetId : 0,
+    //     'jobworkCategoryId': line.category.jobworkCategoryId,
+    //     'jobworkCategory': line.category.jobworkCategoryName,
+    //     'number': line.number,
+    //     'pcs': line.pcs,
+    //     'rate': line.rate,
+    //     'amount': line.amount,
+    //     'description':
+    //     desc.isEmpty ? line.category.jobworkCategoryName : desc,
+    //     'imageBase64': imageBase64,
+    //   };
+    // }).toList();
 
     final details = issueLines.map((line) {
       final desc = line.descriptionController.text.trim();
+      final imageBase64 =
+      line.hasLocalImage ? base64Encode(line.imageBytes!) : '';
+      print('imageBase64---${imageBase64}');
+
+
       return {
         'jobworkIssueDetId': isEditing ? line.issueDetId : 0,
         'jobworkCategoryId': line.category.jobworkCategoryId,

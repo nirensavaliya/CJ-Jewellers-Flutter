@@ -8,6 +8,7 @@ import 'package:cj_jewellers/app/modules/job-work/controllers/job_work_verify_co
 import 'package:cj_jewellers/app/modules/job-work/model/jobwork_verify_model.dart';
 
 import '../../../commons/app_toast.dart';
+import '../../../commons/preview_image.dart';
 
 class JobWorkVerifyView extends StatefulWidget {
   const JobWorkVerifyView({super.key});
@@ -17,8 +18,7 @@ class JobWorkVerifyView extends StatefulWidget {
 }
 
 class _JobWorkVerifyViewState extends State<JobWorkVerifyView> {
-  JobWorkVerifyController get controller =>
-      Get.find<JobWorkVerifyController>();
+  JobWorkVerifyController get controller => Get.find<JobWorkVerifyController>();
 
   @override
   Widget build(BuildContext context) {
@@ -206,18 +206,50 @@ class _JobWorkVerifyViewState extends State<JobWorkVerifyView> {
             padding: const EdgeInsets.all(12),
             child: Row(
               children: [
-                Container(
-                  width: 42,
-                  height: 42,
-                  decoration: BoxDecoration(
-                    color: AppColor.classicGoldLight,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Icon(
-                    Icons.diamond_outlined,
-                    color: AppColor.navy,
-                    size: 22,
-                  ),
+                Builder(
+                  builder: (_) {
+                    final img = group.details
+                        .map((e) => e.imageUrl.trim())
+                        .firstWhere(
+                          (u) => u.startsWith('http'),
+                      orElse: () => '',
+                    );
+
+                    if (img.isEmpty) {
+                      return Container(
+                        width: 42,
+                        height: 42,
+                        decoration: BoxDecoration(
+                          color: AppColor.classicGoldLight,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const Icon(
+                          Icons.diamond_outlined,
+                          color: AppColor.navy,
+                          size: 22,
+                        ),
+                      );
+                    }
+
+                    return GestureDetector(
+                      onTap: () => showImagePreview(context, img, group.category),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: Image.network(
+                          img,
+                          width: 42,
+                          height: 42,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => Container(
+                            width: 42,
+                            height: 42,
+                            color: AppColor.classicGoldLight,
+                            child: const Icon(Icons.diamond_outlined, color: AppColor.navy),
+                          ),
+                        ),
+                      ),
+                    );
+                  },
                 ),
                 const SizedBox(width: 10),
                 Expanded(

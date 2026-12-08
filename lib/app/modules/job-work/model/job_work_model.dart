@@ -13,6 +13,8 @@ class JobWorkModel {
   String status;
   int returnedPcs;
   String issuedBy;
+  String imageUrl;
+
 
   JobWorkModel({
     this.jobworkIssueId = 0,
@@ -29,6 +31,7 @@ class JobWorkModel {
     this.status = 'Pending',
     this.returnedPcs = 0,
     this.issuedBy = '',
+    this.imageUrl = ''
   });
 
   int get remainingPcs {
@@ -38,6 +41,8 @@ class JobWorkModel {
 
   bool get hasNetworkSign =>
       signImageUrl.startsWith('http://') || signImageUrl.startsWith('https://');
+  bool get hasNetworkImage =>
+      imageUrl.startsWith('http://') || imageUrl.startsWith('https://');
 
   factory JobWorkModel.fromJson(Map<String, dynamic> json) {
     return JobWorkModel(
@@ -59,6 +64,7 @@ class JobWorkModel {
       status: json['status']?.toString() ?? 'Pending',
       returnedPcs: (json['returnedPcs'] as num?)?.toInt() ?? 0,
       issuedBy: json['issuedBy']?.toString() ?? '',
+      imageUrl: json['imageUrl']?.toString() ?? ''
     );
   }
 
@@ -170,7 +176,7 @@ class JobWorkReturnRecord {
             ),
           )
           .toList(),
-      signImageUrl: json['signImageUrl']?.toString() ?? '',
+      signImageUrl: json['imageUrl']?.toString() ?? '',
     );
   }
 
@@ -183,6 +189,6 @@ class JobWorkReturnRecord {
         'entries': entries.map((entry) => entry.toJson()).toList(),
         'totalBoxes': totalBoxes,
         'totalPcs': totalPcs,
-        'signImageUrl': signImageUrl,
+        'imageUrl': signImageUrl,
       };
 }

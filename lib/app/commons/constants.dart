@@ -4,7 +4,7 @@ import '../modules/bottom_bar/model/get_gst_model.dart';
 import '../modules/bottom_bar/model/get_item_list.dart';
 
 class Constants {
-  static String baseUrl = 'https://fraxinuswebapis.azurewebsites.net/api/';
+  static String baseUrl = 'https://cjjwellerswebapis.azurewebsites.net/api/';
   static String apiKey = '';
 
   static String sendOTP = 'User/SendOTP';
@@ -15,7 +15,7 @@ class Constants {
   static String getItemList = 'Master/GetItemList';
   static String getBranchList = 'Master/GetBranchList';
   static String getUserPermissions = 'Master/GetUserPermissions';
-  static String login = 'https://fraxinuswebapis.azurewebsites.net/api/User/UserLogin';
+  static String login = 'https://cjjwellerswebapis.azurewebsites.net/api/User/UserLogin';
   static String YYYY_MM_DD_HH_MM_SS_24 = 'yyyy-MM-dd HH:mm:ss';
   static String nextOrderNo = 'SaleOrder/NextOrderNo';
   static String jobWorkerLogin = 'JwellersJobwork/JobworkerLogin';

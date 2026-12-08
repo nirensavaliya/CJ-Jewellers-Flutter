@@ -121,6 +121,12 @@ class AddJobWorkView extends GetView<JobWorkController> {
                         decoration: _decoration(),
                         onChanged: controller.onRateOrPcsChanged,
                         onRemove: () => controller.removeIssueLine(index),
+                        onPickImage: (source) => controller.pickIssueImage(
+                          controller.issueLines[index],
+                          source,
+                        ),
+                        onRemoveImage: () =>
+                            controller.clearIssueImage(controller.issueLines[index]),
                       ),
                     );
                   }),
@@ -164,133 +170,133 @@ class AddJobWorkView extends GetView<JobWorkController> {
                   hint: 'Enter remark',
                   maxLines: 1,
                 ),
-                const SizedBox(height: 22),
-
-                // ---------- Photo (signature ke neeche) ----------
-                _label('Photo'),
-                const SizedBox(height: 8),
-                if (controller.hasIssueLocalImage ||
-                    controller.hasIssueNetworkImage)
-                  Stack(
-                    children: [
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(14),
-                        child: controller.hasIssueLocalImage
-                            ? Image.memory(
-                          controller.issueImageBytes!,
-                          height: 175,
-                          width: double.infinity,
-                          fit: BoxFit.cover,
-                        )
-                            : Image.network(
-                          controller.issueImageUrl,
-                          height: 175,
-                          width: double.infinity,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, error, __) {
-                            debugPrint('Issue image error: $error');
-                            return Container(
-                              height: 175,
-                              alignment: Alignment.center,
-                              color: Colors.black12,
-                              child: const Text('Image load failed'),
-                            );
-                          },
-                        ),
-                      ),
-                      Positioned(
-                        top: 8,
-                        right: 8,
-                        child: Material(
-                          color: Colors.black54,
-                          borderRadius: BorderRadius.circular(20),
-                          child: InkWell(
-                            onTap: controller.clearIssueImage,
-                            borderRadius: BorderRadius.circular(20),
-                            child: const Padding(
-                              padding: EdgeInsets.all(6),
-                              child: Icon(
-                                Icons.close,
-                                size: 16,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  )
-                else
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: () => controller.pickIssueImage(
-                            ImageSource.camera,
-                          ),
-                          icon: const Icon(Icons.photo_camera_outlined),
-                          label: const Text('Camera'),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: AppColor.goldDark,
-                            side: BorderSide(
-                              color: AppColor.goldDark.withOpacity(0.55),
-                            ),
-                            padding: const EdgeInsets.symmetric(vertical: 14),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: () => controller.pickIssueImage(
-                            ImageSource.gallery,
-                          ),
-                          icon: const Icon(Icons.photo_library_outlined),
-                          label: const Text('Gallery'),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: AppColor.goldDark,
-                            side: BorderSide(
-                              color: AppColor.goldDark.withOpacity(0.55),
-                            ),
-                            padding: const EdgeInsets.symmetric(vertical: 14),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                if (controller.hasIssueLocalImage ||
-                    controller.hasIssueNetworkImage) ...[
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      TextButton.icon(
-                        onPressed: () =>
-                            controller.pickIssueImage(ImageSource.camera),
-                        icon: const Icon(Icons.photo_camera_outlined, size: 16),
-                        label: const Text('Camera'),
-                        style: TextButton.styleFrom(
-                          foregroundColor: AppColor.goldDark,
-                        ),
-                      ),
-                      TextButton.icon(
-                        onPressed: () =>
-                            controller.pickIssueImage(ImageSource.gallery),
-                        icon:
-                        const Icon(Icons.photo_library_outlined, size: 16),
-                        label: const Text('Gallery'),
-                        style: TextButton.styleFrom(
-                          foregroundColor: AppColor.goldDark,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
+                // const SizedBox(height: 22),
+                //
+                // // ---------- Photo (signature ke neeche) ----------
+                // _label('Photo'),
+                // const SizedBox(height: 8),
+                // if (controller.hasIssueLocalImage ||
+                //     controller.hasIssueNetworkImage)
+                //   Stack(
+                //     children: [
+                //       ClipRRect(
+                //         borderRadius: BorderRadius.circular(14),
+                //         child: controller.hasIssueLocalImage
+                //             ? Image.memory(
+                //           controller.issueImageBytes!,
+                //           height: 175,
+                //           width: double.infinity,
+                //           fit: BoxFit.cover,
+                //         )
+                //             : Image.network(
+                //           controller.issueImageUrl,
+                //           height: 175,
+                //           width: double.infinity,
+                //           fit: BoxFit.cover,
+                //           errorBuilder: (_, error, __) {
+                //             debugPrint('Issue image error: $error');
+                //             return Container(
+                //               height: 175,
+                //               alignment: Alignment.center,
+                //               color: Colors.black12,
+                //               child: const Text('Image load failed'),
+                //             );
+                //           },
+                //         ),
+                //       ),
+                //       Positioned(
+                //         top: 8,
+                //         right: 8,
+                //         child: Material(
+                //           color: Colors.black54,
+                //           borderRadius: BorderRadius.circular(20),
+                //           child: InkWell(
+                //             onTap: controller.clearIssueImage,
+                //             borderRadius: BorderRadius.circular(20),
+                //             child: const Padding(
+                //               padding: EdgeInsets.all(6),
+                //               child: Icon(
+                //                 Icons.close,
+                //                 size: 16,
+                //                 color: Colors.white,
+                //               ),
+                //             ),
+                //           ),
+                //         ),
+                //       ),
+                //     ],
+                //   )
+                // else
+                //   Row(
+                //     children: [
+                //       Expanded(
+                //         child: OutlinedButton.icon(
+                //           onPressed: () => controller.pickIssueImage(
+                //             ImageSource.camera,
+                //           ),
+                //           icon: const Icon(Icons.photo_camera_outlined),
+                //           label: const Text('Camera'),
+                //           style: OutlinedButton.styleFrom(
+                //             foregroundColor: AppColor.goldDark,
+                //             side: BorderSide(
+                //               color: AppColor.goldDark.withOpacity(0.55),
+                //             ),
+                //             padding: const EdgeInsets.symmetric(vertical: 14),
+                //             shape: RoundedRectangleBorder(
+                //               borderRadius: BorderRadius.circular(14),
+                //             ),
+                //           ),
+                //         ),
+                //       ),
+                //       const SizedBox(width: 12),
+                //       Expanded(
+                //         child: OutlinedButton.icon(
+                //           onPressed: () => controller.pickIssueImage(
+                //             ImageSource.gallery,
+                //           ),
+                //           icon: const Icon(Icons.photo_library_outlined),
+                //           label: const Text('Gallery'),
+                //           style: OutlinedButton.styleFrom(
+                //             foregroundColor: AppColor.goldDark,
+                //             side: BorderSide(
+                //               color: AppColor.goldDark.withOpacity(0.55),
+                //             ),
+                //             padding: const EdgeInsets.symmetric(vertical: 14),
+                //             shape: RoundedRectangleBorder(
+                //               borderRadius: BorderRadius.circular(14),
+                //             ),
+                //           ),
+                //         ),
+                //       ),
+                //     ],
+                //   ),
+                // if (controller.hasIssueLocalImage ||
+                //     controller.hasIssueNetworkImage) ...[
+                //   const SizedBox(height: 8),
+                //   Row(
+                //     children: [
+                //       TextButton.icon(
+                //         onPressed: () =>
+                //             controller.pickIssueImage(ImageSource.camera),
+                //         icon: const Icon(Icons.photo_camera_outlined, size: 16),
+                //         label: const Text('Camera'),
+                //         style: TextButton.styleFrom(
+                //           foregroundColor: AppColor.goldDark,
+                //         ),
+                //       ),
+                //       TextButton.icon(
+                //         onPressed: () =>
+                //             controller.pickIssueImage(ImageSource.gallery),
+                //         icon:
+                //         const Icon(Icons.photo_library_outlined, size: 16),
+                //         label: const Text('Gallery'),
+                //         style: TextButton.styleFrom(
+                //           foregroundColor: AppColor.goldDark,
+                //         ),
+                //       ),
+                //     ],
+                //   ),
+                // ],
 
                 const SizedBox(height: 22),
 
@@ -549,12 +555,16 @@ class _IssueLineCard extends StatelessWidget {
     required this.decoration,
     required this.onChanged,
     required this.onRemove,
+    required this.onPickImage,
+    required this.onRemoveImage,
   });
 
   final JobWorkIssueLine line;
   final InputDecoration decoration;
   final ValueChanged<String> onChanged;
   final VoidCallback onRemove;
+  final ValueChanged<ImageSource> onPickImage;
+  final VoidCallback onRemoveImage;
 
   @override
   Widget build(BuildContext context) {
@@ -670,7 +680,101 @@ class _IssueLineCard extends StatelessWidget {
             controller: line.descriptionController,
             hint: 'Item description',
           ),
+          const SizedBox(height: 10),
+          _photoSection(),
         ],
+      ),
+    );
+  }
+
+  Widget _photoSection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Photo',
+          style: TextStyle(
+            fontFamily: FontFamily.semiBold,
+            fontSize: 12,
+            color: AppColor.navy,
+          ),
+        ),
+        const SizedBox(height: 7),
+        if (line.hasImage) ...[
+          Stack(
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: line.hasLocalImage
+                    ? Image.memory(
+                  line.imageBytes!,
+                  height: 150,
+                  width: double.infinity,
+                  fit: BoxFit.cover,
+                )
+                    : Image.network(
+                  line.imageUrl,
+                  height: 150,
+                  width: double.infinity,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => Container(
+                    height: 150,
+                    alignment: Alignment.center,
+                    color: Colors.black12,
+                    child: const Text('Image load failed'),
+                  ),
+                ),
+              ),
+              Positioned(
+                top: 8,
+                right: 8,
+                child: GestureDetector(
+                  onTap: onRemoveImage,
+                  child: const CircleAvatar(
+                    radius: 14,
+                    backgroundColor: Colors.black54,
+                    child: Icon(Icons.close, size: 16, color: Colors.white),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+        ],
+        Row(
+          children: [
+            Expanded(
+              child: _photoButton(
+                'Camera',
+                Icons.photo_camera_outlined,
+                ImageSource.camera,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _photoButton(
+                'Gallery',
+                Icons.photo_library_outlined,
+                ImageSource.gallery,
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _photoButton(String label, IconData icon, ImageSource source) {
+    return OutlinedButton.icon(
+      onPressed: () => onPickImage(source),
+      icon: Icon(icon, size: 18),
+      label: Text(label),
+      style: OutlinedButton.styleFrom(
+        foregroundColor: AppColor.goldDark,
+        side: BorderSide(color: AppColor.goldDark.withOpacity(0.55)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+        ),
       ),
     );
   }

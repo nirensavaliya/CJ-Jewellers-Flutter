@@ -118,7 +118,7 @@ class CompanyCodeController extends GetxController {
     var code = "";
 
   Future<void> apiCallGetCompanyList(BuildContext context) async {
-    code = "DE0909";
+    code = "VJ8550";
     codeController.forEach((element) {
       if(code.isEmpty)
         {
@@ -133,7 +133,7 @@ class CompanyCodeController extends GetxController {
 //DE0909
     final data = await GetAPIFunction().apiCall(
       apiName:
-          'https://fraxinuswebapis.azurewebsites.net/api/User/Companylist/DE0909',
+          'https://cjjwellerswebapis.azurewebsites.net/api/User/Companylist/VJ8550',
       context: context,
       params: formData,
     );
@@ -178,7 +178,7 @@ class CompanyCodeController extends GetxController {
 
     try {
       final data = await GetAPIFunction().apiCall(
-        apiName: 'https://fraxinuswebapis.azurewebsites.net/api/User/Selectcompany/DE0909/7',
+        apiName: 'https://cjjwellerswebapis.azurewebsites.net/api/User/Selectcompany/VJ8550/182',
         context: context,
         params: formData,
       );

@@ -22,7 +22,7 @@ class JobWorkReturnController extends GetxController {
   final List<JobWorkReturnRecord> verifiedReturns = [];
   final List<JobWorkModel> issueOptions = [];
   String searchQuery = '';
-
+  String returnImageUrl = '';
   /// 0 = Pending (IssuePendingList), 1 = Returned (VerifiedReturnList)
   int selectedTab = 0;
   bool get isPendingTab => selectedTab == 0;
@@ -470,6 +470,7 @@ class JobWorkReturnController extends GetxController {
       ),
       returnedPcs: 0,
       status: viewOnly ? 'Returned' : 'Pending',
+      
     );
 
     entries.clear();
@@ -489,6 +490,7 @@ class JobWorkReturnController extends GetxController {
         );
       }
     }
+
 
     update();
     Get.to(() => const ReturnJobWorkView());

@@ -204,7 +204,7 @@ class LoginView extends GetView<LoginController> {
                                   style: TextStyle(
                                     fontFamily: FontFamily.medium,
                                     fontSize: 14,
-                                    color: AppColor.heading.withOpacity(0.75),
+                                    color: AppColor.heading,
                                   ),
                                 ),
                                 const Gap(14),
