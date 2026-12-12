@@ -8,6 +8,8 @@ import '../../routes/app_pages.dart';
 import 'package:cj_jewellers/app/commons/app_color.dart';
 import 'package:cj_jewellers/app/commons/cj_logo_mark.dart';
 
+import '../login/controllers/login_controller.dart';
+
 class AdminHomePlaceholder extends StatelessWidget {
   const AdminHomePlaceholder({super.key});
 
@@ -711,5 +713,14 @@ Future<void> _logout() async {
   await GetStorageData.saveBoolean(GetStorageData.isEmployee, false);
   await GetStorageData.saveBoolean(GetStorageData.isAdmin, false);
   await GetStorageData.saveBoolean(GetStorageData.demoCustomer, false);
+  GetStorageData.isFreshAppLaunch = false;
+
+  final loginController = Get.isRegistered<LoginController>()
+      ? Get.find<LoginController>()
+      : null;
+
+  loginController?.userNameController.clear();
+  loginController?.passwordController.clear();
+  loginController?.mobileNumberController.clear();
   Get.offAllNamed(Routes.LOGIN, arguments: {'isEmployee': true});
 }

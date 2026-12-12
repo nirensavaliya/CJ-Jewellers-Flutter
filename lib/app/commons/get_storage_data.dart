@@ -15,7 +15,10 @@ class GetStorageData {
   static String role = "role";
   static String isEmployee = "IsEmployee";
   static String demoCustomer = "demoCustomer";
-
+  static String lastUserName = "lastUserName";
+  static String lastPassword = "lastPassword";
+  static String lastMobileNo = "lastMobileNo";
+  static bool isFreshAppLaunch = true;
 
   /// <<< To save object data --------- >>>
   static saveString(String key, value) async {

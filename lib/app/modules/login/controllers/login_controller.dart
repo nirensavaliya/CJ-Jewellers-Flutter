@@ -33,9 +33,9 @@ class LoginController extends GetxController with CodeAutoFill {
   TextEditingController OtpController = TextEditingController();
   final RxString serverOtp = ''.obs;
   final RxString demoToken = ''.obs;
-  String sentOtp = ""; // server se aaya OTP
+  String sentOtp = "";
   CompanyCodeController companyCodeController = Get.find<CompanyCodeController>();
-  String otpErrorMsg = ""; // send OTP API ka error message
+  String otpErrorMsg = "";
 
   @override
   void onInit() {
@@ -45,6 +45,23 @@ class LoginController extends GetxController with CodeAutoFill {
       isEmployee = args['isEmployee'] ?? false;
     } else {
       isEmployee = false;
+    }
+
+    if (GetStorageData.isFreshAppLaunch) {
+      userNameController.text =
+          GetStorageData.readString(GetStorageData.lastUserName)?.toString() ?? '';
+
+      passwordController.text =
+          GetStorageData.readString(GetStorageData.lastPassword)?.toString() ?? '';
+
+      mobileNumberController.text =
+          GetStorageData.readString(GetStorageData.lastMobileNo)?.toString() ?? '';
+
+      GetStorageData.isFreshAppLaunch = false;
+    } else {
+      userNameController.clear();
+      passwordController.clear();
+      mobileNumberController.clear();
     }
 
     print('isEmployee:: ---- $isEmployee');
@@ -164,6 +181,7 @@ class LoginController extends GetxController with CodeAutoFill {
 
     AppToast.success("OTP verified successfully");
     await GetStorageData.saveString(GetStorageData.isOtpVerified, "true");
+
 
     if (isEmployee == false) {
       setRole("Customer");
@@ -350,6 +368,14 @@ class LoginController extends GetxController with CodeAutoFill {
       if (model.statusCode == 200) {
         GetStorageData.saveString(GetStorageData.token, model.data!.token);
         GetStorageData.saveString(GetStorageData.role, "Employee");
+        await GetStorageData.saveString(
+          GetStorageData.lastUserName,
+          userNameController.text.trim(),
+        );
+        await GetStorageData.saveString(
+          GetStorageData.lastPassword,
+          passwordController.text.trim(),
+        );
         setRole("Employee");
         isLogin.value = true;
         await apiCallSendOtp(context);
@@ -383,6 +409,10 @@ class LoginController extends GetxController with CodeAutoFill {
     if (model.statusCode == 200) {
       GetStorageData.saveString(GetStorageData.token, model.data!.token);
       GetStorageData.saveString(GetStorageData.role, "Customer");
+      await GetStorageData.saveString(
+        GetStorageData.lastMobileNo,
+        mobileNumberController.text.trim(),
+      );
       setRole("Customer");
       isLogin.value = true;
       await apiCallSendOtp(context);
