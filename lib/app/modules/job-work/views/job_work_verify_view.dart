@@ -111,39 +111,35 @@ class _JobWorkVerifyViewState extends State<JobWorkVerifyView> {
                   top: false,
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            onPressed: _openSign,
-                            icon: Icon(
-                              c.verifySignBytes == null
-                                  ? Icons.draw_outlined
-                                  : Icons.check_circle,
-                            ),
-                            label: Text(
-                              c.verifySignBytes == null ? 'Sign' : 'Signed',
-                            ),
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: AppColor.navy,
-                              minimumSize: const Size.fromHeight(46),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: ElevatedButton(
-                            onPressed: () => c.saveVerify(context),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: AppColor.navy,
-                              foregroundColor: Colors.white,
-                              minimumSize: const Size.fromHeight(46),
-                            ),
-                            child: const Text('Save'),
-                          ),
-                        ),
-                      ],
+                    child:        ElevatedButton(
+                      onPressed: () => c.saveVerify(context),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColor.navy,
+                        foregroundColor: Colors.white,
+                        minimumSize: const Size.fromHeight(46),
+                      ),
+                      child: const Text('Save'),
                     ),
+                        // Expanded(
+                        //   child: OutlinedButton.icon(
+                        //     onPressed: _openSign,
+                        //     icon: Icon(
+                        //       c.verifySignBytes == null
+                        //           ? Icons.draw_outlined
+                        //           : Icons.check_circle,
+                        //     ),
+                        //     label: Text(
+                        //       c.verifySignBytes == null ? 'Sign' : 'Signed',
+                        //     ),
+                        //     style: OutlinedButton.styleFrom(
+                        //       foregroundColor: AppColor.navy,
+                        //       minimumSize: const Size.fromHeight(46),
+                        //     ),
+                        //   ),
+                        // ),
+                        // const SizedBox(width: 12),
+
+
                   ),
                 ),
             ],
@@ -217,8 +213,8 @@ class _JobWorkVerifyViewState extends State<JobWorkVerifyView> {
 
                     if (img.isEmpty) {
                       return Container(
-                        width: 42,
-                        height: 42,
+                        width: 58,
+                        height: 58,
                         decoration: BoxDecoration(
                           color: AppColor.classicGoldLight,
                           borderRadius: BorderRadius.circular(10),
@@ -226,7 +222,7 @@ class _JobWorkVerifyViewState extends State<JobWorkVerifyView> {
                         child: const Icon(
                           Icons.diamond_outlined,
                           color: AppColor.navy,
-                          size: 22,
+                          size: 32,
                         ),
                       );
                     }
@@ -237,12 +233,12 @@ class _JobWorkVerifyViewState extends State<JobWorkVerifyView> {
                         borderRadius: BorderRadius.circular(10),
                         child: Image.network(
                           img,
-                          width: 42,
-                          height: 42,
+                          width: 58,
+                          height: 58,
                           fit: BoxFit.cover,
                           errorBuilder: (_, __, ___) => Container(
-                            width: 42,
-                            height: 42,
+                            width: 58,
+                            height: 58,
                             color: AppColor.classicGoldLight,
                             child: const Icon(Icons.diamond_outlined, color: AppColor.navy),
                           ),
@@ -304,7 +300,8 @@ class _JobWorkVerifyViewState extends State<JobWorkVerifyView> {
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             child: _tableRow(
               _headText('Box'),
-              _headText('Pcs'),
+              _headText('Per Pcs'),
+              _headText('Damage'),
               _headText('Total'),
               _headText(canSelect ? 'Action' : 'Status'),
             ),
@@ -327,8 +324,12 @@ class _JobWorkVerifyViewState extends State<JobWorkVerifyView> {
       color: selected ? Colors.green.withOpacity(0.06) : null,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       child: _tableRow(
-        _valueText('${item.box.round()}', AppColor.navy),
-        _valueText('${item.pcs.round()}', AppColor.navy),
+        _valueText('${item.boxCount.round()}', AppColor.navy),
+        _valueText('${item.perBoxPcs.round()}', AppColor.navy),
+        _valueText(
+          '${item.damagePcs.round()}',
+          item.damagePcs > 0 ? Colors.red : AppColor.navy,
+        ),
         _valueText('${item.totalPCS.round()}', AppColor.goldDark),
         canSelect
             ? _verifyButton(
@@ -372,11 +373,12 @@ class _JobWorkVerifyViewState extends State<JobWorkVerifyView> {
     );
   }
 
-  Widget _tableRow(Widget box, Widget pcs, Widget total, Widget verify) {
+  Widget _tableRow(Widget box, Widget pcs,  Widget damage, Widget total, Widget verify) {
     return Row(
       children: [
         Expanded(child: Center(child: box)),
         Expanded(child: Center(child: pcs)),
+        Expanded(child: Center(child: damage)),
         Expanded(child: Center(child: total)),
         SizedBox(width: 78, child: Center(child: verify)),
       ],

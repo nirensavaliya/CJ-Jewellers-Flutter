@@ -13,6 +13,11 @@ import '../modules/job-work/bindings/job_work_verify_binding.dart';
 import '../modules/job-work/views/job_work_view.dart';
 import '../modules/login/bindings/login_binding.dart';
 import '../modules/login/views/login_view.dart';
+import '../modules/employee/bindings/employee_list_binding.dart';
+import '../modules/employee/bindings/face_enroll_binding.dart';
+import '../modules/employee/views/employee_list_view.dart';
+import '../modules/employee/views/face_enroll_view.dart';
+import '../modules/placeholders/bindings/admin_home_binding.dart';
 import '../modules/placeholders/home_placeholders.dart';
 import '../modules/splash/bindings/splash_binding.dart';
 import '../modules/splash/views/splash_view.dart';
@@ -48,6 +53,7 @@ class AppPages {
     GetPage(
       name: _Paths.BOTTOM_BAR,
       page: () => const AdminHomePlaceholder(),
+      binding: AdminHomeBinding(),
     ),
     GetPage(
       name: _Paths.USER_MAIN_VIEW,
@@ -80,6 +86,16 @@ class AppPages {
       name: _Paths.RETURN_JOB_WORK,
       page: () => const ReturnJobWorkListView(),
       binding: JobWorkReturnBinding(),
+    ),
+    GetPage(
+      name: _Paths.EMPLOYEE_LIST,
+      page: () => const EmployeeListView(),
+      binding: EmployeeListBinding(),
+    ),
+    GetPage(
+      name: _Paths.FACE_ENROLL,
+      page: () => const FaceEnrollView(),
+      binding: FaceEnrollBinding(),
     ),
   ];
 }

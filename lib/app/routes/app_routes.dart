@@ -14,6 +14,8 @@ abstract class Routes {
   static const ADD_JOB_WORK = _Paths.ADD_JOB_WORK;
   static const RETURN_JOB_WORK = _Paths.RETURN_JOB_WORK;
   static const JOB_WORK_VERIFY = _Paths.JOB_WORK_VERIFY;
+  static const EMPLOYEE_LIST = _Paths.EMPLOYEE_LIST;
+  static const FACE_ENROLL = _Paths.FACE_ENROLL;
 
 }
 
@@ -31,5 +33,7 @@ abstract class _Paths {
   static const ADD_JOB_WORK = '/add-job-work';
   static const RETURN_JOB_WORK = '/return-job-work';
   static const JOB_WORK_VERIFY = '/job-work-verify';
+  static const EMPLOYEE_LIST = '/employee-list';
+  static const FACE_ENROLL = '/face-enroll';
 
 }

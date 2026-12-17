@@ -17,6 +17,7 @@ import 'package:cj_jewellers/app/modules/job-work/model/jobwork_issue_line.dart'
 import 'package:cj_jewellers/app/modules/job-work/model/jobwork_issue_list_model.dart';
 import 'package:cj_jewellers/app/modules/job-work/model/jobworker_list_model.dart';
 import 'package:cj_jewellers/app/modules/quotation/model/new_serial_model.dart';
+import 'package:cj_jewellers/app/routes/app_pages.dart';
 
 import '../../../commons/app_toast.dart';
 import '../views/add_job_work_view.dart';
@@ -89,6 +90,43 @@ class JobWorkController extends GetxController {
 
   double get formTotalAmount =>
       issueLines.fold(0.0, (sum, line) => sum + line.amount);
+
+  int get formTotalBoxCount => issueLines.fold(
+        0,
+        (sum, line) => sum + (line.isBox ? line.boxCount : 0),
+      );
+
+  int get formTotalPanniCount => issueLines.fold(
+        0,
+        (sum, line) => sum + (line.isPanni ? line.panniCount : 0),
+      );
+
+  int get formTotalCardCount => issueLines.fold(
+        0,
+        (sum, line) => sum + (line.isCard ? line.cardCount : 0),
+      );
+
+  int get formTotalBoxPcs => issueLines.fold(
+        0,
+        (sum, line) =>
+            sum + (line.isBox ? line.perBoxPcs * line.boxCount : 0),
+      );
+
+  int get formTotalPanniPcs => issueLines.fold(
+        0,
+        (sum, line) =>
+            sum + (line.isPanni ? line.perPanniPcs * line.panniCount : 0),
+      );
+
+  int get formTotalCardPcs => issueLines.fold(
+        0,
+        (sum, line) =>
+            sum + (line.isCard ? line.perCardPcs * line.cardCount : 0),
+      );
+
+  bool get hasAnyPack => issueLines.any(
+        (line) => line.isBox || line.isPanni || line.isCard,
+      );
 
   Set<int> get selectedCategoryIds =>
       issueLines.map((e) => e.category.jobworkCategoryId).toSet();
@@ -242,7 +280,13 @@ class JobWorkController extends GetxController {
     update();
   }
 
-  void onRateOrPcsChanged(String _) => update();
+  void onRateOrPcsChanged(String _) {
+    for (final line in issueLines) {
+      line.syncPcsFromPacks();
+    }
+    update();
+  }
+
 
   /// Multi category sync — selected ids ke hisaab se issue lines
   void setSelectedCategories(Set<int> selectedIds) {
@@ -275,9 +319,27 @@ class JobWorkController extends GetxController {
     update();
   }
 
+  /// Add Item — selected categories append, same category dobara bhi add ho sakti hai.
+  void addIssueLines(Set<int> selectedIds) {
+    if (selectedIds.isEmpty) return;
+    for (final id in selectedIds) {
+      final match =
+          categories.where((c) => c.jobworkCategoryId == id).toList();
+      if (match.isEmpty) continue;
+      issueLines.add(JobWorkIssueLine(category: match.first));
+    }
+    update();
+  }
+
   void removeIssueLine(int index) {
     if (index < 0 || index >= issueLines.length) return;
     issueLines.removeAt(index).dispose();
+    update();
+  }
+
+  void toggleIssueLineExpanded(int index) {
+    if (index < 0 || index >= issueLines.length) return;
+    issueLines[index].isExpanded = !issueLines[index].isExpanded;
     update();
   }
 
@@ -439,6 +501,16 @@ class JobWorkController extends GetxController {
           rate: _fmtNum(line.rate),
           description: line.description,
           imageUrl: img.startsWith('http') ? img : '',
+          isBox: line.isBox,
+          perBoxPcs: line.perBoxPcs > 0 ? _fmtNum(line.perBoxPcs) : '',
+          boxCount: line.boxCount > 0 ? line.boxCount.round().toString() : '',
+          isPanni: line.isPanni,
+          perPanniPcs: line.perPanniPcs > 0 ? _fmtNum(line.perPanniPcs) : '',
+          panniCount:
+              line.panniCount > 0 ? line.panniCount.round().toString() : '',
+          isCard: line.isCard,
+          perCardPcs: line.perCardPcs > 0 ? _fmtNum(line.perCardPcs) : '',
+          cardCount: line.cardCount > 0 ? line.cardCount.round().toString() : '',
         ),
       );
 
@@ -765,9 +837,19 @@ class JobWorkController extends GetxController {
     searchQuery = value;
     update();
   }
+  void onPackToggle(JobWorkIssueLine line) {
+    line.syncPcsFromPacks();
+    update();
+  }
+
+  void onPackFieldChanged(JobWorkIssueLine line, String _) {
+    line.syncPcsFromPacks();
+    update();
+  }
+
 
   /// ---------- Save / Update ----------
-  Future<void> saveJob(BuildContext context) async {
+  Future<void>  saveJob(BuildContext context) async {
     if (selectedJobworker == null) {
       AppToast.warning('Please select Job Worker');
       return;
@@ -841,8 +923,36 @@ class JobWorkController extends GetxController {
         'description':
         desc.isEmpty ? line.category.jobworkCategoryName : desc,
         'imageBase64': imageBase64,
+        'isBox': line.isBox,
+        'perBoxPcs': line.isBox ? line.perBoxPcs : 0,
+        'boxCount': line.isBox ? line.boxCount : 0,
+        'isPanni': line.isPanni,
+        'perPanniPcs': line.isPanni ? line.perPanniPcs : 0,
+        'panniCount': line.isPanni ? line.panniCount : 0,
+        'isCard': line.isCard,
+        'perCardPcs': line.isCard ? line.perCardPcs : 0,
+        'cardCount': line.isCard ? line.cardCount : 0,
       };
     }).toList();
+
+    final isUpdate = isEditing && (editingJob?.jobworkIssueId ?? 0) > 0;
+    var faceEmployeeId = 0;
+
+    // Create pe Return Verify jaisa face match, phir SaveJobworkIssue
+    if (!isUpdate) {
+      final faceResult = await Get.toNamed(
+        Routes.FACE_ENROLL,
+        arguments: {'mode': 'verify'},
+      );
+      faceEmployeeId = faceResult is int ? faceResult : 0;
+      if (faceEmployeeId <= 0) {
+        AppToast.warning('Face verification required');
+        return;
+      }
+    }
+
+    final saveContext = context.mounted ? context : Get.context;
+    if (saveContext == null) return;
 
     final body = {
       'date': _apiDateString(formDate),
@@ -853,12 +963,12 @@ class JobWorkController extends GetxController {
       'signBase64string': signBase64,
       'totalQty': formTotalQty,
       'totalAmount': formTotalAmount,
+      'faceEmployeeId': faceEmployeeId,
       'issueDetail': details,
     };
 
     print('saveJob--------${body}');
 
-    final isUpdate = isEditing && (editingJob?.jobworkIssueId ?? 0) > 0;
     final apiName = isUpdate
         ? '${Constants.updateJobworkIssue}/${editingJob!.jobworkIssueId}'
         : Constants.saveJobworkIssue;
@@ -866,7 +976,7 @@ class JobWorkController extends GetxController {
     try {
       final data = await APIFunction().apiCall(
         apiName: apiName,
-        context: context,
+        context: saveContext,
         rawData: json.encode(body),
       );
       final responseData = data is String ? jsonDecode(data) : data;
@@ -879,7 +989,7 @@ class JobWorkController extends GetxController {
       if (model.statusCode == 200) {
         editingJob = null;
         _clearIssueLines();
-        if (context.mounted) Navigator.of(context).pop();
+        if (saveContext.mounted) Navigator.of(saveContext).pop();
         AppToast.success(
           model.responseMsg ??
               (isUpdate ? 'Job Work updated' : 'Job Work saved'),

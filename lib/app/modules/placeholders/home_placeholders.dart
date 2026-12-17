@@ -7,193 +7,392 @@ import '../../commons/get_storage_data.dart';
 import '../../routes/app_pages.dart';
 import 'package:cj_jewellers/app/commons/app_color.dart';
 import 'package:cj_jewellers/app/commons/cj_logo_mark.dart';
+import 'package:cj_jewellers/app/modules/placeholders/controllers/admin_home_controller.dart';
 
 import '../login/controllers/login_controller.dart';
 
-class AdminHomePlaceholder extends StatelessWidget {
+class AdminHomePlaceholder extends GetView<AdminHomeController> {
   const AdminHomePlaceholder({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColor.cream,
-      appBar: AppBar(
-        backgroundColor: AppColor.navy,
-        foregroundColor: Colors.white,
-        elevation: 0,
-        surfaceTintColor: Colors.transparent,
-        toolbarHeight: 64,
-        leadingWidth: 56,
-        leading: const Padding(
-          padding: EdgeInsets.only(left: 10, top: 8, bottom: 8),
-          child: CjLogoHome(size: 40, showSparkles: false),
-        ),
-        titleSpacing: 4,
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              'CJ',
-              style: TextStyle(
-                fontFamily: FontFamily.semiBold,
-                fontSize: 10,
-                letterSpacing: 3,
-                color: AppColor.cream,
-              ),
+    return GetBuilder<AdminHomeController>(
+      builder: (c) {
+        return Scaffold(
+          backgroundColor: AppColor.cream,
+          appBar: AppBar(
+            backgroundColor: AppColor.navy,
+            foregroundColor: Colors.white,
+            elevation: 0,
+            surfaceTintColor: Colors.transparent,
+            toolbarHeight: 64,
+            leadingWidth: 56,
+            leading: const Padding(
+              padding: EdgeInsets.only(left: 10, top: 8, bottom: 8),
+              child: CjLogoHome(size: 40, showSparkles: false),
             ),
-            const SizedBox(height: 3),
-            const Text(
-              'Admin Home',
-              style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
+            titleSpacing: 4,
+            title: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'CJ',
+                  style: TextStyle(
+                    fontFamily: FontFamily.semiBold,
+                    fontSize: 10,
+                    letterSpacing: 3,
+                    color: AppColor.cream,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                const Text(
+                  'Admin Home',
+                  style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
+                ),
+              ],
             ),
-          ],
-        ),
-        actions: [
-          IconButton(
-            tooltip: 'Logout',
-            onPressed: _confirmLogout,
-            icon: const Icon(
-              Icons.logout_rounded,
-              color: AppColor.classicGoldLight,
-            ),
-          ),
-          const SizedBox(width: 6),
-        ],
-      ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
-        children: [
-          // ---------- Stats row ----------
-          const Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _StatCard(
-                icon: Icons.diamond_outlined,
-                value: '12',
-                label: 'Total Orders',
+            actions: [
+              // IconButton(
+              //   tooltip: 'Refresh',
+              //   onPressed: () => c.loadDashboard(showLoader: false),
+              //   icon: const Icon(
+              //     Icons.refresh_rounded,
+              //     color: AppColor.classicGoldLight,
+              //   ),
+              // ),
+              // const FingerprintAction(),
+              IconButton(
+                tooltip: 'Logout',
+                onPressed: _confirmLogout,
+                icon: const Icon(
+                  Icons.logout_rounded,
+                  color: AppColor.classicGoldLight,
+                ),
               ),
-              SizedBox(width: 8),
-              _StatCard(
-                icon: Icons.groups_rounded,
-                value: '8',
-                label: 'Customers',
-              ),
-              SizedBox(width: 8),
-              _StatCard(
-                icon: Icons.work_rounded,
-                value: '5',
-                label: 'Job Works',
-              ),
-              SizedBox(width: 8),
-              _StatCard(
-                flex: 13,
-                icon: Icons.bar_chart_rounded,
-                value: '₹48,750',
-                label: 'Total Sales',
-              ),
+              const SizedBox(width: 6),
             ],
           ),
-          const SizedBox(height: 28),
-
-          // ---------- Quick Actions (sirf Job Work) ----------
-          Text(
-            'Quick Actions',
-            style: TextStyle(
-              fontFamily: FontFamily.semiBold,
-              fontSize: 16,
-              color: AppColor.navy,
+          body: RefreshIndicator(
+            color: AppColor.navy,
+            onRefresh: () => c.loadDashboard(showLoader: false),
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+              children: [
+                if (c.errorMsg != null && !c.isLoading) ...[
+                  _DashboardErrorBanner(
+                    message: c.errorMsg!,
+                    onRetry: () => c.loadDashboard(),
+                  ),
+                  const SizedBox(height: 16),
+                ],
+                _JobworkersBanner(
+                  title: 'Jobworkers',
+                  value: AdminHomeController.formatQty(c.stats.jobworkers),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  'Job Work Summary',
+                  style: TextStyle(
+                    fontFamily: FontFamily.semiBold,
+                    fontSize: 16,
+                    color: AppColor.navy,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _SummaryCard(
+                        icon: Icons.outbox_rounded,
+                        qtyLabel: 'IssueQty',
+                        amountLabel: 'IssueAmount',
+                        qty: AdminHomeController.formatQty(c.stats.issueQty),
+                        amount: AdminHomeController.formatAmount(
+                          c.stats.issueAmount,
+                        ),
+                        accent: AppColor.navy,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: _SummaryCard(
+                        icon: Icons.move_to_inbox_rounded,
+                        qtyLabel: 'ReceivedQty',
+                        amountLabel: 'ReceivedAmount',
+                        qty: AdminHomeController.formatQty(c.stats.receivedQty),
+                        amount: AdminHomeController.formatAmount(
+                          c.stats.receivedAmount,
+                        ),
+                        accent: Colors.green.shade700,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                _SummaryCard(
+                  icon: Icons.pending_actions_rounded,
+                  qtyLabel: 'PendingQty',
+                  amountLabel: 'PendingAmount',
+                  qty: AdminHomeController.formatQty(c.stats.pendingQty),
+                  amount: AdminHomeController.formatAmount(
+                    c.stats.pendingAmount,
+                  ),
+                  accent: Colors.orange.shade800,
+                  wide: true,
+                ),
+                const SizedBox(height: 28),
+                Text(
+                  'Quick Actions',
+                  style: TextStyle(
+                    fontFamily: FontFamily.semiBold,
+                    fontSize: 16,
+                    color: AppColor.navy,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                _JobWorkActionCard(
+                  title: 'Job Works',
+                  subtitle: 'Create job works',
+                  icon: Icons.work_rounded,
+                  onTap: () => Get.toNamed(Routes.JOB_WORK),
+                ),
+                const SizedBox(height: 12),
+                _JobWorkActionCard(
+                  title: 'Job Work Return Verify',
+                  subtitle: 'Verify returned box & pcs',
+                  icon: Icons.verified_rounded,
+                  onTap: () async {
+                    await Get.toNamed(Routes.JOB_WORK_VERIFY);
+                    if (context.mounted) {
+                      c.loadDashboard(showLoader: false);
+                    }
+                  },
+                ),
+                const SizedBox(height: 12),
+                _JobWorkActionCard(
+                  title: 'Employees',
+                  subtitle: 'List & face enrollment',
+                  icon: Icons.groups_rounded,
+                  onTap: () => Get.toNamed(Routes.EMPLOYEE_LIST),
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 14),
-          _JobWorkActionCard(
-            title: 'Job Works',
-            subtitle: 'Create job works',
-            icon: Icons.work_rounded,
-            onTap: () => Get.toNamed(Routes.JOB_WORK),
-          ),
-          const SizedBox(height: 15),
-          // if (GetStorageData.readBoolean(GetStorageData.isAdmin)) ...[
-            const SizedBox(height: 12),
-            StatefulBuilder(
-              builder: (context, setCardState) => _JobWorkActionCard(
-                title: 'Job Work Return Verify',
-                subtitle: 'Verify returned box & pcs',
-                icon: Icons.verified_rounded,
-                onTap: () async {
-                  await Get.toNamed(Routes.JOB_WORK_VERIFY);
-                  if (context.mounted) setCardState(() {});
-                },
+        );
+      },
+    );
+  }
+}
+
+class _DashboardErrorBanner extends StatelessWidget {
+  const _DashboardErrorBanner({
+    required this.message,
+    required this.onRetry,
+  });
+
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.red.shade50,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Colors.red.shade200),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.error_outline, color: Colors.red.shade700),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              message,
+              style: TextStyle(
+                fontSize: 13,
+                color: Colors.red.shade800,
               ),
             ),
-          ],
-        // ],
+          ),
+          TextButton(
+            onPressed: onRetry,
+            child: const Text('Retry'),
+          ),
+        ],
       ),
     );
   }
 }
 
-class _StatCard extends StatelessWidget {
-  const _StatCard({
-    required this.icon,
+class _JobworkersBanner extends StatelessWidget {
+  const _JobworkersBanner({
+    required this.title,
     required this.value,
-    required this.label,
-    this.flex = 10,
   });
 
-  final IconData icon;
+  final String title;
   final String value;
-  final String label;
-  final int flex;
 
   @override
   Widget build(BuildContext context) {
-    return Expanded(
-      flex: flex,
-      child: Container(
-        height: 108, // 96 se badhaya — yahi overflow ki jad thi
-        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
-        decoration: BoxDecoration(
-          color: AppColor.navyLight.withOpacity(0.92),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppColor.classicGold.withOpacity(0.32)),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.18),
-              blurRadius: 12,
-              offset: const Offset(0, 6),
-            ),
-          ],
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [AppColor.navy, AppColor.navyLight],
         ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, color: AppColor.classicGoldLight, size: 22),
-            const SizedBox(height: 6),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                value,
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                  color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColor.classicGold.withOpacity(0.35)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.12),
+            blurRadius: 14,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 52,
+            height: 52,
+            decoration: BoxDecoration(
+              color: AppColor.classicGoldLight.withOpacity(0.2),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: const Icon(
+              Icons.groups_rounded,
+              color: AppColor.classicGoldLight,
+              size: 28,
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: Colors.white.withOpacity(0.7),
+                  ),
                 ),
+                const SizedBox(height: 4),
+                Text(
+                  value,
+                  style: TextStyle(
+                    fontFamily: FontFamily.bold,
+                    fontSize: 28,
+                    color: Colors.white,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SummaryCard extends StatelessWidget {
+  const _SummaryCard({
+    required this.icon,
+    required this.qtyLabel,
+    required this.amountLabel,
+    required this.qty,
+    required this.amount,
+    required this.accent,
+    this.wide = false,
+  });
+
+  final IconData icon;
+  final String qtyLabel;
+  final String amountLabel;
+  final String qty;
+  final String amount;
+  final Color accent;
+  final bool wide;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: wide ? double.infinity : null,
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: accent.withOpacity(0.18)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.04),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 20, color: accent),
+          const SizedBox(height: 12),
+          if (wide)
+            Row(
+              children: [
+                Expanded(child: _metric(qtyLabel, qty)),
+                const SizedBox(width: 12),
+                Expanded(child: _metric(amountLabel, amount)),
+              ],
+            )
+          else ...[
+            _metric(qtyLabel, qty),
+            const SizedBox(height: 10),
+            _metric(amountLabel, amount),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _metric(String label, String value) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+      decoration: BoxDecoration(
+        color: AppColor.cream,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 11,
+              color: Colors.black.withOpacity(0.45),
+            ),
+          ),
+          const SizedBox(height: 4),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              value,
+              style: TextStyle(
+                fontFamily: FontFamily.bold,
+                fontSize: 16,
+                color: AppColor.navy,
               ),
             ),
-            const SizedBox(height: 2),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                label,
-                style: TextStyle(
-                  fontSize: 10.5,
-                  color: Colors.white.withOpacity(0.60),
-                ),
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

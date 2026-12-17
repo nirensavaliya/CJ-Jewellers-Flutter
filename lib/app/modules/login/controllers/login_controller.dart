@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:cj_jewellers/app/api_common/api_function.dart';
@@ -7,9 +6,6 @@ import 'package:cj_jewellers/app/commons/get_storage_data.dart';
 import 'package:cj_jewellers/app/modules/company_code/controllers/company_code_controller.dart';
 import 'package:cj_jewellers/app/modules/login/model/login_model.dart';
 import 'package:sms_autofill/sms_autofill.dart';
-import 'package:telephony_info_plus/telephony_info_plus.dart';
-import 'package:telephony_info_plus/telephony_info_plus_platform_interface.dart';
-
 import '../../../commons/all.dart';
 import '../../../commons/app_toast.dart';
 import '../../../routes/app_pages.dart';

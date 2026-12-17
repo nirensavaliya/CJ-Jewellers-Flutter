@@ -26,6 +26,36 @@
       "languageVersion": "3.1"
     },
     {
+      "name": "camera",
+      "rootUri": "file:///Users/dreamworld/.pub-cache/hosted/pub.dev/camera-0.11.4",
+      "packageUri": "lib/",
+      "languageVersion": "3.9"
+    },
+    {
+      "name": "camera_android_camerax",
+      "rootUri": "file:///Users/dreamworld/.pub-cache/hosted/pub.dev/camera_android_camerax-0.6.30",
+      "packageUri": "lib/",
+      "languageVersion": "3.9"
+    },
+    {
+      "name": "camera_avfoundation",
+      "rootUri": "file:///Users/dreamworld/.pub-cache/hosted/pub.dev/camera_avfoundation-0.9.23+2",
+      "packageUri": "lib/",
+      "languageVersion": "3.9"
+    },
+    {
+      "name": "camera_platform_interface",
+      "rootUri": "file:///Users/dreamworld/.pub-cache/hosted/pub.dev/camera_platform_interface-2.15.1",
+      "packageUri": "lib/",
+      "languageVersion": "3.12"
+    },
+    {
+      "name": "camera_web",
+      "rootUri": "file:///Users/dreamworld/.pub-cache/hosted/pub.dev/camera_web-0.3.6",
+      "packageUri": "lib/",
+      "languageVersion": "3.11"
+    },
+    {
       "name": "change_app_package_name",
       "rootUri": "file:///Users/dreamworld/.pub-cache/hosted/pub.dev/change_app_package_name-1.5.0",
       "packageUri": "lib/",
@@ -248,6 +278,18 @@
       "languageVersion": "2.16"
     },
     {
+      "name": "google_mlkit_commons",
+      "rootUri": "file:///Users/dreamworld/.pub-cache/hosted/pub.dev/google_mlkit_commons-0.11.1",
+      "packageUri": "lib/",
+      "languageVersion": "3.8"
+    },
+    {
+      "name": "google_mlkit_face_detection",
+      "rootUri": "file:///Users/dreamworld/.pub-cache/hosted/pub.dev/google_mlkit_face_detection-0.13.2",
+      "packageUri": "lib/",
+      "languageVersion": "3.8"
+    },
+    {
       "name": "hooks",
       "rootUri": "file:///Users/dreamworld/.pub-cache/hosted/pub.dev/hooks-2.0.2",
       "packageUri": "lib/",
@@ -378,6 +420,36 @@
       "rootUri": "file:///Users/dreamworld/.pub-cache/hosted/pub.dev/lints-6.1.0",
       "packageUri": "lib/",
       "languageVersion": "3.8"
+    },
+    {
+      "name": "local_auth",
+      "rootUri": "file:///Users/dreamworld/.pub-cache/hosted/pub.dev/local_auth-2.3.0",
+      "packageUri": "lib/",
+      "languageVersion": "3.2"
+    },
+    {
+      "name": "local_auth_android",
+      "rootUri": "file:///Users/dreamworld/.pub-cache/hosted/pub.dev/local_auth_android-1.0.56",
+      "packageUri": "lib/",
+      "languageVersion": "3.9"
+    },
+    {
+      "name": "local_auth_darwin",
+      "rootUri": "file:///Users/dreamworld/.pub-cache/hosted/pub.dev/local_auth_darwin-1.6.1",
+      "packageUri": "lib/",
+      "languageVersion": "3.9"
+    },
+    {
+      "name": "local_auth_platform_interface",
+      "rootUri": "file:///Users/dreamworld/.pub-cache/hosted/pub.dev/local_auth_platform_interface-1.1.0",
+      "packageUri": "lib/",
+      "languageVersion": "3.7"
+    },
+    {
+      "name": "local_auth_windows",
+      "rootUri": "file:///Users/dreamworld/.pub-cache/hosted/pub.dev/local_auth_windows-1.0.11",
+      "packageUri": "lib/",
+      "languageVersion": "3.2"
     },
     {
       "name": "logging",
@@ -566,6 +638,12 @@
       "languageVersion": "3.4"
     },
     {
+      "name": "quiver",
+      "rootUri": "file:///Users/dreamworld/.pub-cache/hosted/pub.dev/quiver-3.2.2",
+      "packageUri": "lib/",
+      "languageVersion": "2.17"
+    },
+    {
       "name": "record_use",
       "rootUri": "file:///Users/dreamworld/.pub-cache/hosted/pub.dev/record_use-0.6.0",
       "packageUri": "lib/",
@@ -608,6 +686,12 @@
       "languageVersion": "3.3"
     },
     {
+      "name": "stream_transform",
+      "rootUri": "file:///Users/dreamworld/.pub-cache/hosted/pub.dev/stream_transform-2.1.2",
+      "packageUri": "lib/",
+      "languageVersion": "3.4"
+    },
+    {
       "name": "string_scanner",
       "rootUri": "file:///Users/dreamworld/.pub-cache/hosted/pub.dev/string_scanner-1.4.1",
       "packageUri": "lib/",
@@ -630,6 +714,12 @@
       "rootUri": "file:///Users/dreamworld/.pub-cache/hosted/pub.dev/test_api-0.7.12",
       "packageUri": "lib/",
       "languageVersion": "3.10"
+    },
+    {
+      "name": "tflite_flutter",
+      "rootUri": "file:///Users/dreamworld/.pub-cache/hosted/pub.dev/tflite_flutter-0.12.1",
+      "packageUri": "lib/",
+      "languageVersion": "3.3"
     },
     {
       "name": "typed_data",

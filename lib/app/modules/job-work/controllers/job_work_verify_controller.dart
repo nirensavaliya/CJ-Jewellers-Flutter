@@ -10,6 +10,7 @@ import 'package:cj_jewellers/app/commons/all.dart';
 import 'package:cj_jewellers/app/commons/get_storage_data.dart';
 import 'package:cj_jewellers/app/modules/job-work/model/jobwork_verify_model.dart';
 import 'package:cj_jewellers/app/modules/job-work/model/jobworker_list_model.dart';
+import 'package:cj_jewellers/app/routes/app_pages.dart';
 
 import '../../../commons/app_toast.dart';
 
@@ -19,8 +20,8 @@ class JobWorkVerifyController extends GetxController {
   final List<PendingVerificationItem> verifiedItems = [];
   final List<JobworkerData> jobworkers = [];
 
-  int? selectedJobworkerId; // null = All → API /0
-  int selectedTab = 0; // 0 = Pending, 1 = Verified
+  int? selectedJobworkerId;
+  int selectedTab = 0;
 
   final Set<int> selectedDetailIds = {};
   Uint8List? verifySignBytes;
@@ -250,23 +251,43 @@ class JobWorkVerifyController extends GetxController {
       AppToast.warning('Please select Verify');
       return;
     }
-    if (verifySignBytes == null) {
-      AppToast.warning('Please add Sign');
+    // if (verifySignBytes == null) {
+    //   AppToast.warning('Please add Sign');
+    //   return;
+    // }
+
+    final faceResult = await Get.toNamed(
+      Routes.FACE_ENROLL,
+      arguments: {'mode': 'verify'},
+    );
+    final faceEmployeeId = faceResult is int ? faceResult : 0;
+    if (faceEmployeeId <= 0) {
+      AppToast.warning('Face verification required');
       return;
     }
+
+    final saveContext = context.mounted ? context : Get.context;
+    if (saveContext == null) return;
 
     final body = {
       'isVerified': true,
       'signBase64': base64Encode(verifySignBytes!),
+      'faceEmployeeId': faceEmployeeId,
       'returndetailids': selectedDetailIds
           .map((id) => {'jobworkreturndetailid': id})
           .toList(),
     };
 
+    print('\n========== JOBWORK RETURN VERIFY REQUEST ==========');
+
+    final debugBody = Map<String, dynamic>.from(body)
+      ..remove('signBase64');
+
+    print(const JsonEncoder.withIndent('  ').convert(debugBody));
     try {
       final data = await APIFunction().apiCall(
         apiName: Constants.changeVerificationStatus,
-        context: context,
+        context: saveContext,
         rawData: json.encode(body),
       );
       Map<String, dynamic>? map;

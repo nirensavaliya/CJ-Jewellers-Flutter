@@ -104,36 +104,98 @@ class JobWorkModel {
 
 
 class JobWorkReturnEntry {
-  final int box;
-  final int pcs;
+  bool isBox;
+  int perBoxPcs;
+  int boxCount;
+
+  bool isPanni;
+  int perPanniPcs;
+  int panniCount;
+
+  bool isCard;
+  int perCardPcs;
+  int cardCount;
+
+  int damagePcs;
   bool isVerified;
   String verifySignature;
 
-   JobWorkReturnEntry({
-    required this.box,
-    required this.pcs,
+  JobWorkReturnEntry({
+    this.isBox = false,
+    this.perBoxPcs = 0,
+    this.boxCount = 0,
+    this.isPanni = false,
+    this.perPanniPcs = 0,
+    this.panniCount = 0,
+    this.isCard = false,
+    this.perCardPcs = 0,
+    this.cardCount = 0,
+    this.damagePcs = 0,
     this.isVerified = false,
     this.verifySignature = '',
   });
 
-  int get totalPcs => box * pcs;
+  int get totalPcs =>
+      (isBox ? perBoxPcs * boxCount : 0) +
+      (isPanni ? perPanniPcs * panniCount : 0) +
+      (isCard ? perCardPcs * cardCount : 0);
+
+  int get totalCount =>
+      (isBox ? boxCount : 0) +
+      (isPanni ? panniCount : 0) +
+      (isCard ? cardCount : 0);
 
   factory JobWorkReturnEntry.fromJson(Map<String, dynamic> json) {
+    var isBox = json['isBox'] == true;
+    var perBoxPcs = (json['perBoxPcs'] as num?)?.toInt() ?? 0;
+    var boxCount = (json['boxCount'] as num?)?.toInt() ?? 0;
+    var isPanni = json['isPanni'] == true;
+    var perPanniPcs = (json['perPanniPcs'] as num?)?.toInt() ?? 0;
+    var panniCount = (json['panniCount'] as num?)?.toInt() ?? 0;
+    var isCard = json['isCard'] == true;
+    var perCardPcs = (json['perCardPcs'] as num?)?.toInt() ?? 0;
+    var cardCount = (json['cardCount'] as num?)?.toInt() ?? 0;
+
+    // Legacy fallback: old box × pcs
+    final legacyBox = (json['box'] as num?)?.toInt() ?? 0;
+    final legacyPcs = (json['pcs'] as num?)?.toInt() ?? 0;
+    if (!isBox && !isPanni && !isCard && (legacyBox > 0 || legacyPcs > 0)) {
+      isBox = true;
+      boxCount = legacyBox;
+      perBoxPcs = legacyPcs;
+    }
+
     return JobWorkReturnEntry(
-      box: (json['box'] as num?)?.toInt() ?? 0,
-      pcs: (json['pcs'] as num?)?.toInt() ?? 0,
+      isBox: isBox,
+      perBoxPcs: perBoxPcs,
+      boxCount: boxCount,
+      isPanni: isPanni,
+      perPanniPcs: perPanniPcs,
+      panniCount: panniCount,
+      isCard: isCard,
+      perCardPcs: perCardPcs,
+      cardCount: cardCount,
+      damagePcs: (json['damagePcs'] as num?)?.toInt() ?? 0,
       isVerified: json['isVerified'] == true,
       verifySignature: json['verifySignature']?.toString() ?? '',
     );
   }
 
   Map<String, dynamic> toJson() => {
-    'box': box,
-    'pcs': pcs,
-    'totalPcs': totalPcs,
-    'isVerified': isVerified,
-    'verifySignature': verifySignature,
-  };
+        'isBox': isBox,
+        'perBoxPcs': perBoxPcs,
+        'boxCount': boxCount,
+        'isPanni': isPanni,
+        'perPanniPcs': perPanniPcs,
+        'panniCount': panniCount,
+        'isCard': isCard,
+        'perCardPcs': perCardPcs,
+        'cardCount': cardCount,
+        'damagePcs': damagePcs,
+        'totalPcs': totalPcs,
+        'isVerified': isVerified,
+        'verifySignature': verifySignature,
+      };
 }
 
 class JobWorkReturnRecord {
@@ -155,9 +217,12 @@ class JobWorkReturnRecord {
     this.signImageUrl = '',
   });
 
-  int get totalBoxes => entries.fold(0, (sum, entry) => sum + entry.box);
+  int get totalBoxes => entries.fold(0, (sum, entry) => sum + entry.totalCount);
 
   int get totalPcs => entries.fold(0, (sum, entry) => sum + entry.totalPcs);
+
+  int get totalDamagePcs =>
+      entries.fold(0, (sum, entry) => sum + entry.damagePcs);
 
   bool get hasNetworkSign =>
       signImageUrl.startsWith('http://') || signImageUrl.startsWith('https://');

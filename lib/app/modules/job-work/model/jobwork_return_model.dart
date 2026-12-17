@@ -133,6 +133,10 @@ class JobworkReturnDetail {
   num amount;
   String description;
   String imageUrl;
+  bool isBox;  num perBoxPcs;  num boxCount;
+  bool isPanni; num perPanniPcs; num panniCount;
+  bool isCard; num perCardPcs; num cardCount;
+  num damagePcs;
 
   JobworkReturnDetail({
     this.jobworkReturnDetailId = 0,
@@ -147,6 +151,16 @@ class JobworkReturnDetail {
     this.amount = 0,
     this.description = '',
     this.imageUrl = '',
+    this.isBox = false,
+    this.boxCount = 0,
+    this.perBoxPcs = 0,
+    this.isPanni = false,
+    this.perPanniPcs = 0,
+    this.panniCount = 0,
+    this.isCard = false,
+    this.cardCount = 0,
+    this.perCardPcs = 0,
+    this.damagePcs = 0
   });
 
   factory JobworkReturnDetail.fromJson(Map<String, dynamic> json) {
@@ -164,6 +178,55 @@ class JobworkReturnDetail {
       amount: (json['amount'] as num?) ?? 0,
       description: json['description']?.toString() ?? '',
       imageUrl: json['imageUrl']?.toString() ?? '',
+      isBox: json['isBox'] == true,
+      perBoxPcs: (json['perBoxPcs'] as num?) ?? 0,
+      boxCount: (json['boxCount'] as num?) ?? 0,
+      isPanni: json['isPanni'] == true,
+      perPanniPcs: (json['perPanniPcs'] as num?) ?? 0,
+      panniCount: (json['panniCount'] as num?) ?? 0,
+      isCard: json['isCard'] == true,
+      perCardPcs: (json['perCardPcs'] as num?) ?? 0,
+      cardCount: (json['cardCount'] as num?) ?? 0,
+      damagePcs: (json['damagePcs'] as num?) ?? 0,
     );
   }
+}
+
+class JobWorkReturnLine {
+  bool isBox;
+  num perBoxPcs;
+  num boxCount;
+
+  bool isPanni;
+  num perPanniPcs;
+  num panniCount;
+
+  bool isCard;
+  num perCardPcs;
+  num cardCount;
+
+  num damagePcs;
+
+  JobWorkReturnLine({
+    this.isBox = false,
+    this.perBoxPcs = 0,
+    this.boxCount = 0,
+    this.isPanni = false,
+    this.perPanniPcs = 0,
+    this.panniCount = 0,
+    this.isCard = false,
+    this.perCardPcs = 0,
+    this.cardCount = 0,
+    this.damagePcs = 0,
+  });
+
+  num get totalPcs =>
+      (isBox ? perBoxPcs * boxCount : 0) +
+          (isPanni ? perPanniPcs * panniCount : 0) +
+          (isCard ? perCardPcs * cardCount : 0);
+
+  num get totalCount =>
+      (isBox ? boxCount : 0) +
+          (isPanni ? panniCount : 0) +
+          (isCard ? cardCount : 0);
 }

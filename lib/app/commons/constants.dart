@@ -25,7 +25,6 @@ class Constants {
   /// 'Bill of Supply' ka 'Bill%20of%20Supply' banta hai.
   static String jobWorkOrderType = 'Job Work';
 
-  // ── Jwellers Job Work (Admin Issue) ───────────────────────────
   static String getJobworkerList = 'JwellersJobwork/GetJobworkerList';
   static String getJobworkCategoryList =
       'JwellersJobwork/GetJobworkCategoryList';
@@ -36,7 +35,6 @@ class Constants {
   static String updateJobworkIssue = 'JwellersJobwork/UpdateJobworkIssue';
   static String deleteJobworkIssue = 'JwellersJobwork/DeleteJobworkIssue';
 
-  // ── Jwellers Job Work Return (Customer) ───────────────────────
   static String returnList = 'JwellersJobwork/ReturnList';
   static String returnNextSerialNo = 'JwellersJobwork/ReturnNextSerialNo';
   static String saveJobworkReturn = 'JwellersJobwork/SaveJobworkReturn';
@@ -45,12 +43,17 @@ class Constants {
   static String deleteJobworkReturn = 'JwellersJobwork/DeleteJobworkReturn';
   static String issuePendingList = 'JwellersJobwork/IssuePendingList';
 
-  // ── Jwellers Job Work Verify (Admin) ──────────────────────────
   static String pendingVerificationList =
       'JwellersJobwork/PendingVerificationList';
   static String verifiedReturnList = 'JwellersJobwork/VerifiedReturnList';
-  static String changeVerificationStatus =
-      'JwellersJobwork/ChangeVerificationStatus';
+  static String changeVerificationStatus = 'JwellersJobwork/ChangeVerificationStatus';
+
+  static String dashboardElements = 'Dashboard/DashboardElements';
+
+  static String getEmployeeFaceBiometricList =
+      'User/GetEmployeeFaceBiometricList';
+  static String registerEmployeeFace = 'User/RegisterEmployeeFace';
+  static String deleteEmployeeFace = 'User/DeleteEmployeeFace';
 
   static List<CustomerData> customerList = [];
   static List<GetGstData> gstList = [];

@@ -38,8 +38,21 @@ class PendingVerificationItem {
   num box;
   num pcs;
   num totalPCS;
+  num damagePcs;
   String imageUrl;
   bool isVerified;
+
+  bool isBox;
+  num perBoxPcs;
+  num boxCount;
+
+  bool isPanni;
+  num perPanniPcs;
+  num panniCount;
+
+  bool isCard;
+  num perCardPcs;
+  num cardCount;
 
   PendingVerificationItem({
     this.jobworkReturnId = 0,
@@ -55,6 +68,16 @@ class PendingVerificationItem {
     this.totalPCS = 0,
     this.imageUrl = '',
     this.isVerified = false,
+    this.damagePcs = 0,
+    this.isBox = false,
+    this.perBoxPcs = 0,
+    this.boxCount = 0,
+    this.isPanni = false,
+    this.perPanniPcs = 0,
+    this.panniCount = 0,
+    this.isCard = false,
+    this.perCardPcs = 0,
+    this.cardCount = 0,
   });
 
   factory PendingVerificationItem.fromJson(Map<String, dynamic> json) {
@@ -75,6 +98,16 @@ class PendingVerificationItem {
       totalPCS: (json['totalPCS'] as num?) ?? 0,
       imageUrl: json['imageUrl']?.toString() ?? '',
       isVerified: json['isVerified'] == true,
+      damagePcs: (json['damagePcs'] as num?) ?? 0,
+      isBox: json['isBox'] == true,
+      perBoxPcs: (json['perBoxPcs'] as num?) ?? 0,
+      boxCount: (json['boxCount'] as num?) ?? 0,
+      isPanni: json['isPanni'] == true,
+      perPanniPcs: (json['perPanniPcs'] as num?) ?? 0,
+      panniCount: (json['panniCount'] as num?) ?? 0,
+      isCard: json['isCard'] == true,
+      perCardPcs: (json['perCardPcs'] as num?) ?? 0,
+      cardCount: (json['cardCount'] as num?) ?? 0,
     );
   }
 }

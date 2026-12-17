@@ -1,9 +1,11 @@
 import 'dart:convert';
+import 'dart:developer' as dev;
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart' hide FormData;
 import 'package:intl/intl.dart';
+import 'dart:math' show max, log;
 import 'package:cj_jewellers/app/api_common/api_function.dart';
 import 'package:cj_jewellers/app/commons/all.dart';
 import 'package:cj_jewellers/app/commons/get_storage_data.dart';
@@ -15,6 +17,8 @@ import 'package:cj_jewellers/app/modules/quotation/model/new_serial_model.dart';
 
 import '../../../commons/app_toast.dart';
 import '../views/return_job_work_view.dart';
+
+enum ReturnPackKind { box, panni, card }
 
 /// Customer Job Work Return — alag controller (Issue se mix nahi).
 class JobWorkReturnController extends GetxController {
@@ -58,9 +62,21 @@ class JobWorkReturnController extends GetxController {
 
   final dateController = TextEditingController();
   final serialController = TextEditingController();
-  final boxController = TextEditingController();
-  final pcsController = TextEditingController();
   final remarkController = TextEditingController();
+
+  bool draftIsBox = true;
+  bool draftIsPanni = false;
+  bool draftIsCard = false;
+  final perBoxPcsController = TextEditingController();
+  final boxCountController = TextEditingController();
+  final returnBoxCountController = TextEditingController();
+  final returnPerBoxPcsController = TextEditingController();
+  final perPanniPcsController = TextEditingController();
+  final panniCountController = TextEditingController();
+  final perCardPcsController = TextEditingController();
+  final cardCountController = TextEditingController();
+  final damagePcsController = TextEditingController();
+
   final List<JobWorkReturnEntry> entries = [];
   JobWorkModel? selectedIssue;
 
@@ -75,6 +91,7 @@ class JobWorkReturnController extends GetxController {
   String category = '';
   num issueNumber = 0;
   num rate = 0;
+  num issueAmount = 0;
   String description = '';
   String imageUrl = '';
 
@@ -110,22 +127,192 @@ class JobWorkReturnController extends GetxController {
     }
   }
 
-  int get totalBoxes => entries.fold(0, (sum, e) => sum + e.box);
+  int get totalCount => entries.fold(0, (sum, e) => sum + e.totalCount);
+  int get totalBoxes => totalCount;
   int get entryTotalPcs => entries.fold(0, (sum, e) => sum + e.totalPcs);
+  int get entryTotalDamage => entries.fold(0, (sum, e) => sum + e.damagePcs);
   int get alreadyReturnedPcs => selectedIssue?.returnedPcs ?? 0;
   int get remainingBefore => selectedIssue?.remainingPcs ?? 0;
   int get remainingAfter {
-    final v = remainingBefore - entryTotalPcs;
+    final used = (!isViewOnly && !isEditing)
+        ? entryTotalPcs +
+            addReturnTotalPcs +
+            entryTotalDamage +
+            addReturnDamagePcs
+        : entryTotalPcs;
+    final v = remainingBefore - used;
     return v < 0 ? 0 : v;
+  }
+
+  int get addReturnBoxCount => _toInt(returnBoxCountController);
+  int get addReturnPerBoxPcs => _toInt(returnPerBoxPcsController);
+  int get addReturnTotalPcs => addReturnBoxCount * addReturnPerBoxPcs;
+  int get addReturnDamagePcs => _toInt(damagePcsController);
+
+  num get remainingAmount {
+    final pcs = selectedIssue?.pcs ?? 0;
+    if (issueAmount > 0 && pcs > 0) {
+      return issueAmount * (remainingBefore / pcs);
+    }
+    return remainingBefore * rate;
+  }
+
+  num _returnAmountForPcs(int returnPcs) => returnPcs * rate;
+
+  bool _exceedsRemainingAmount(int returnPcs) {
+    if (returnPcs <= 0) return false;
+    if (rate <= 0 && issueAmount <= 0) return false;
+    return _returnAmountForPcs(returnPcs) > remainingAmount + 0.001;
+  }
+
+  int _toInt(TextEditingController c) =>
+      int.tryParse(c.text.trim()) ?? 0;
+
+  int draftPackTotal(ReturnPackKind kind) {
+    switch (kind) {
+      case ReturnPackKind.box:
+        return draftIsBox
+            ? _toInt(perBoxPcsController) * _toInt(boxCountController)
+            : 0;
+      case ReturnPackKind.panni:
+        return draftIsPanni
+            ? _toInt(perPanniPcsController) * _toInt(panniCountController)
+            : 0;
+      case ReturnPackKind.card:
+        return draftIsCard
+            ? _toInt(perCardPcsController) * _toInt(cardCountController)
+            : 0;
+    }
+  }
+
+  int get draftTotalPcs {
+    // Panni/Card Add Return me hidden hain, isliye sirf Box count hota hai.
+    if (!isViewOnly && !isEditing) return addReturnTotalPcs;
+    return draftPackTotal(ReturnPackKind.box);
+  }
+
+  /// Add Return: added entries + current lower Box × Pcs.
+  int get displayTotalPcs {
+    if (!isViewOnly && !isEditing) {
+      return entryTotalPcs + addReturnTotalPcs;
+    }
+    return entryTotalPcs;
+  }
+
+  int get displayTotalCount {
+    if (!isViewOnly && !isEditing) {
+      return totalCount + addReturnBoxCount;
+    }
+    return totalCount;
+  }
+
+  int get displayDamagePcs {
+    if (!isViewOnly && !isEditing) {
+      return entryTotalDamage + addReturnDamagePcs;
+    }
+    return entryTotalDamage;
+  }
+
+  List<MapEntry<int, JobWorkReturnEntry>> get boxEntries => entries
+      .asMap()
+      .entries
+      .where((e) => e.value.isBox)
+      .toList();
+
+  List<MapEntry<int, JobWorkReturnEntry>> get panniEntries => entries
+      .asMap()
+      .entries
+      .where((e) => e.value.isPanni)
+      .toList();
+
+  List<MapEntry<int, JobWorkReturnEntry>> get cardEntries => entries
+      .asMap()
+      .entries
+      .where((e) => e.value.isCard)
+      .toList();
+
+  void setDraftIsBox(bool? v) {
+    draftIsBox = v ?? false;
+    if (!draftIsBox) {
+      boxCountController.clear();
+      perBoxPcsController.clear();
+    }
+    update();
+  }
+
+  void setDraftIsPanni(bool? v) {
+    draftIsPanni = v ?? false;
+    if (!draftIsPanni) {
+      panniCountController.clear();
+      perPanniPcsController.clear();
+    }
+    update();
+  }
+
+  void setDraftIsCard(bool? v) {
+    draftIsCard = v ?? false;
+    if (!draftIsCard) {
+      cardCountController.clear();
+      perCardPcsController.clear();
+    }
+    update();
+  }
+
+  void onDraftChanged(String _) => update();
+
+  void onIssuedPcsChanged(String value) {
+    returnPerBoxPcsController.text = value;
+    update();
+  }
+
+  void _clearDraftPackFields({bool resetChecks = false}) {
+    if (resetChecks) {
+      draftIsBox = true;
+      draftIsPanni = false;
+      draftIsCard = false;
+      perBoxPcsController.clear();
+      boxCountController.clear();
+      returnBoxCountController.clear();
+      returnPerBoxPcsController.clear();
+      perPanniPcsController.clear();
+      panniCountController.clear();
+      perCardPcsController.clear();
+      cardCountController.clear();
+      damagePcsController.clear();
+    }
+  }
+
+  void _clearDraftForKind(ReturnPackKind kind) {
+    switch (kind) {
+      case ReturnPackKind.box:
+        boxCountController.clear();
+        perBoxPcsController.clear();
+        break;
+      case ReturnPackKind.panni:
+        panniCountController.clear();
+        perPanniPcsController.clear();
+        break;
+      case ReturnPackKind.card:
+        cardCountController.clear();
+        perCardPcsController.clear();
+        break;
+    }
   }
 
   @override
   void onClose() {
     dateController.dispose();
     serialController.dispose();
-    boxController.dispose();
-    pcsController.dispose();
     remarkController.dispose();
+    perBoxPcsController.dispose();
+    boxCountController.dispose();
+    returnBoxCountController.dispose();
+    returnPerBoxPcsController.dispose();
+    perPanniPcsController.dispose();
+    panniCountController.dispose();
+    perCardPcsController.dispose();
+    cardCountController.dispose();
+    damagePcsController.dispose();
     super.onClose();
   }
 
@@ -139,9 +326,8 @@ class JobWorkReturnController extends GetxController {
     isViewOnly = false;
     dateController.text = DateFormat('dd/MM/yyyy').format(DateTime.now());
     serialController.clear();
-    boxController.clear();
-    pcsController.clear();
     remarkController.clear();
+    _clearDraftPackFields(resetChecks: true);
     entries.clear();
     jobworkerId = 0;
     jobworkerName = '';
@@ -150,6 +336,7 @@ class JobWorkReturnController extends GetxController {
     category = '';
     issueNumber = 0;
     rate = 0;
+    issueAmount = 0;
     description = '';
     imageUrl = '';
   }
@@ -222,6 +409,7 @@ class JobWorkReturnController extends GetxController {
     category = item.jobworkCategory;
     issueNumber = item.number;
     rate = item.rate;
+    issueAmount = item.pcs * item.rate;
     description = item.description;
     final img = item.imageUrl.trim();
     imageUrl = img.startsWith('http') ? img : '';
@@ -238,8 +426,96 @@ class JobWorkReturnController extends GetxController {
     );
 
     update();
+    await _prefillPacksFromIssueData(
+      item.jobworkIssueId,
+      issueDetId: item.jobworkIssueDetId,
+    );
     await _returnNextSerialNoApi();
     Get.to(() => const ReturnJobWorkView());
+  }
+
+  String _packFieldText(num value) {
+    if (value <= 0) return '';
+    return value.truncate().toString();
+  }
+
+  void _prefillPackFields({
+    required bool isBox,
+    required num perBoxPcs,
+    required num boxCount,
+    required bool isPanni,
+    required num perPanniPcs,
+    required num panniCount,
+    required bool isCard,
+    required num perCardPcs,
+    required num cardCount,
+  }) {
+    draftIsBox = isBox || perBoxPcs > 0 || boxCount > 0;
+    // Panni/Card UI hidden — calculation me include nahi
+    draftIsPanni = false;
+    draftIsCard = false;
+
+    perBoxPcsController.text = draftIsBox ? _packFieldText(perBoxPcs) : '';
+    boxCountController.text = draftIsBox ? _packFieldText(boxCount) : '';
+    returnBoxCountController.clear();
+    returnPerBoxPcsController.text = perBoxPcsController.text;
+    perPanniPcsController.clear();
+    panniCountController.clear();
+    perCardPcsController.clear();
+    cardCountController.clear();
+  }
+
+  Future<void> _prefillPacksFromIssueData(
+    int jobworkIssueId, {
+    required int issueDetId,
+  }) async {
+    final ctx = Get.context;
+    if (ctx == null || jobworkIssueId <= 0) return;
+
+    try {
+      final data = await GetAPIFunction().apiCall(
+        apiName: '${Constants.issueData}/$jobworkIssueId',
+        context: ctx,
+        params: FormData.fromMap({}),
+      );
+      final responseData = data is String ? jsonDecode(data) : data;
+      if (responseData is! Map) return;
+
+      final model = JobworkIssueDataModel.fromJson(
+        Map<String, dynamic>.from(responseData),
+      );
+      if (model.statusCode != 200 ||
+          model.data == null ||
+          model.data!.isEmpty) {
+        return;
+      }
+
+      final details = model.data!.first.issueDetail;
+      if (details.isEmpty) return;
+
+      final line = details.firstWhere(
+        (e) => e.jobworkIssueDetId == issueDetId,
+        orElse: () => details.first,
+      );
+
+      if (line.amount > 0) issueAmount = line.amount;
+      if (line.rate > 0) rate = line.rate;
+
+      _prefillPackFields(
+        isBox: line.isBox,
+        perBoxPcs: line.perBoxPcs,
+        boxCount: line.boxCount,
+        isPanni: line.isPanni,
+        perPanniPcs: line.perPanniPcs,
+        panniCount: line.panniCount,
+        isCard: line.isCard,
+        perCardPcs: line.perCardPcs,
+        cardCount: line.cardCount,
+      );
+      update();
+    } catch (e) {
+      debugPrint('Prefill pack fields error: $e');
+    }
   }
 
   /// Add pe Issue select ke liye — tabhi IssueList
@@ -415,6 +691,10 @@ class JobWorkReturnController extends GetxController {
     final ok = await _loadIssueData(job.jobworkIssueId);
     if (!ok) return;
 
+    await _prefillPacksFromIssueData(
+      job.jobworkIssueId,
+      issueDetId: issueDetId,
+    );
     await _returnNextSerialNoApi();
     Get.to(() => const ReturnJobWorkView());
   }
@@ -481,14 +761,63 @@ class JobWorkReturnController extends GetxController {
       category = line.jobworkCategory;
       issueNumber = line.number;
       rate = line.rate;
+      issueAmount = line.amount > 0 ? line.amount : line.totalPCS * line.rate;
       description = line.description;
       imageUrl = line.imageUrl.startsWith('http') ? line.imageUrl : '';
 
       for (final d in detail.returnDetail) {
-        entries.add(
-          JobWorkReturnEntry(box: d.box.round(), pcs: d.pcs.round()),
-        );
+        final parsed = JobWorkReturnEntry.fromJson({
+          'isBox': d.isBox,
+          'perBoxPcs': d.perBoxPcs,
+          'boxCount': d.boxCount,
+          'isPanni': d.isPanni,
+          'perPanniPcs': d.perPanniPcs,
+          'panniCount': d.panniCount,
+          'isCard': d.isCard,
+          'perCardPcs': d.perCardPcs,
+          'cardCount': d.cardCount,
+          'damagePcs': d.damagePcs,
+          'box': d.box,
+          'pcs': d.pcs,
+        });
+        // Split multi-pack details into one entry per pack type
+        var damageAssigned = false;
+        if (parsed.isBox) {
+          entries.add(
+            JobWorkReturnEntry(
+              isBox: true,
+              boxCount: parsed.boxCount,
+              perBoxPcs: parsed.perBoxPcs,
+              damagePcs: damageAssigned ? 0 : parsed.damagePcs,
+            ),
+          );
+          damageAssigned = true;
+        }
+        if (parsed.isPanni) {
+          entries.add(
+            JobWorkReturnEntry(
+              isPanni: true,
+              panniCount: parsed.panniCount,
+              perPanniPcs: parsed.perPanniPcs,
+              damagePcs: damageAssigned ? 0 : parsed.damagePcs,
+            ),
+          );
+          damageAssigned = true;
+        }
+        if (parsed.isCard) {
+          entries.add(
+            JobWorkReturnEntry(
+              isCard: true,
+              cardCount: parsed.cardCount,
+              perCardPcs: parsed.perCardPcs,
+              damagePcs: damageAssigned ? 0 : parsed.damagePcs,
+            ),
+          );
+        }
       }
+      draftIsBox = boxEntries.isNotEmpty || draftIsBox;
+      draftIsPanni = panniEntries.isNotEmpty;
+      draftIsCard = cardEntries.isNotEmpty;
     }
 
 
@@ -536,9 +865,8 @@ class JobWorkReturnController extends GetxController {
           final date = e['date']?.toString() ?? '';
           final worker = e['jobworkerName']?.toString() ?? '';
           final category = e['jobworkCategory']?.toString() ?? 'Job Work Return';
-          final box = (e['box'] as num?)?.round() ?? 0;
-          final pcs = (e['pcs'] as num?)?.round() ?? 0;
           final image = e['imageUrl']?.toString() ?? '';
+          final entry = JobWorkReturnEntry.fromJson(e);
 
           final existing = byReturn[returnId];
           if (existing == null) {
@@ -549,14 +877,14 @@ class JobWorkReturnController extends GetxController {
               itemName: category,
               jobMaster: worker,
               entries: [
-                if (box > 0 || pcs > 0) JobWorkReturnEntry(box: box, pcs: pcs),
+                if (entry.totalPcs > 0 || entry.damagePcs > 0) entry,
               ],
               signImageUrl: image.startsWith('http') ? image : '',
             );
           } else {
             final entries = List<JobWorkReturnEntry>.from(existing.entries);
-            if (box > 0 || pcs > 0) {
-              entries.add(JobWorkReturnEntry(box: box, pcs: pcs));
+            if (entry.totalPcs > 0 || entry.damagePcs > 0) {
+              entries.add(entry);
             }
             byReturn[returnId] = JobWorkReturnRecord(
               serialNo: existing.serialNo,
@@ -630,6 +958,7 @@ class JobWorkReturnController extends GetxController {
         category = line.jobworkCategory;
         issueNumber = line.number;
         rate = line.rate;
+        issueAmount = line.amount > 0 ? line.amount : line.pcs * line.rate;
         description = line.description;
         final img = line.imageBase64.trim();
         imageUrl = img.startsWith('http') ? img : '';
@@ -698,28 +1027,132 @@ class JobWorkReturnController extends GetxController {
     }
   }
 
-  void addEntry(BuildContext context) {
+  void addReturnedBoxEntry(BuildContext context) {
     final job = selectedIssue;
     if (job == null) return;
-    final box = double.tryParse(boxController.text.trim())?.round() ?? 0;
-    final pcs = double.tryParse(pcsController.text.trim())?.round() ?? 0;
-    if (box <= 0) {
-      AppToast.warning('Please enter Box');
+
+    if (addReturnBoxCount <= 0 || addReturnPerBoxPcs <= 0) {
+      AppToast.warning('Please enter Box and Pcs');
       return;
     }
-    if (pcs <= 0) {
-      AppToast.warning('Please enter Pcs');
+    if (addReturnTotalPcs <= 0) {
+      AppToast.warning('Total Pcs must be greater than 0');
       return;
     }
-    final entry = JobWorkReturnEntry(box: box, pcs: pcs);
+
+    final damage = _toInt(damagePcsController);
+    final damagePcs = damage < 0 ? 0 : damage;
+    if (job.pcs > 0 &&
+        alreadyReturnedPcs +
+                entryTotalPcs +
+                addReturnTotalPcs +
+                entryTotalDamage +
+                damagePcs >
+            job.pcs) {
+      AppToast.error('Cannot return more than the remaining pieces.');
+      return;
+    }
+    if (_exceedsRemainingAmount(entryTotalPcs + addReturnTotalPcs)) {
+      AppToast.error('Cannot return more than the remaining amount.');
+      return;
+    }
+
+    entries.add(
+      JobWorkReturnEntry(
+        isBox: true,
+        boxCount: addReturnBoxCount,
+        perBoxPcs: addReturnPerBoxPcs,
+        damagePcs: damagePcs,
+      ),
+    );
+    returnBoxCountController.clear();
+    returnPerBoxPcsController.text = perBoxPcsController.text;
+    damagePcsController.clear();
+    update();
+  }
+
+  void addPackEntry(BuildContext context, ReturnPackKind kind) {
+    final job = selectedIssue;
+    if (job == null) return;
+
+    final damage = _toInt(damagePcsController);
+    late final JobWorkReturnEntry entry;
+
+    switch (kind) {
+      case ReturnPackKind.box:
+        if (!draftIsBox) {
+          AppToast.warning('Please enable Box');
+          return;
+        }
+        final count = _toInt(boxCountController);
+        final per = _toInt(perBoxPcsController);
+        if (count <= 0 || per <= 0) {
+          AppToast.warning('Please enter Box and Pcs');
+          return;
+        }
+        entry = JobWorkReturnEntry(
+          isBox: true,
+          boxCount: count,
+          perBoxPcs: per,
+          damagePcs: damage < 0 ? 0 : damage,
+        );
+        break;
+      case ReturnPackKind.panni:
+        if (!draftIsPanni) {
+          AppToast.warning('Please enable Panni');
+          return;
+        }
+        final count = _toInt(panniCountController);
+        final per = _toInt(perPanniPcsController);
+        if (count <= 0 || per <= 0) {
+          AppToast.warning('Please enter Panni and Pcs');
+          return;
+        }
+        entry = JobWorkReturnEntry(
+          isPanni: true,
+          panniCount: count,
+          perPanniPcs: per,
+          damagePcs: damage < 0 ? 0 : damage,
+        );
+        break;
+      case ReturnPackKind.card:
+        if (!draftIsCard) {
+          AppToast.warning('Please enable Card');
+          return;
+        }
+        final count = _toInt(cardCountController);
+        final per = _toInt(perCardPcsController);
+        if (count <= 0 || per <= 0) {
+          AppToast.warning('Please enter Card and Pcs');
+          return;
+        }
+        entry = JobWorkReturnEntry(
+          isCard: true,
+          cardCount: count,
+          perCardPcs: per,
+          damagePcs: damage < 0 ? 0 : damage,
+        );
+        break;
+    }
+
+    if (entry.totalPcs <= 0) {
+      AppToast.warning('Total Pcs must be greater than 0');
+      return;
+    }
+
     if (job.pcs > 0 &&
         alreadyReturnedPcs + entryTotalPcs + entry.totalPcs > job.pcs) {
       AppToast.error('Cannot return more than the remaining pieces.');
       return;
     }
+    if (_exceedsRemainingAmount(entryTotalPcs + entry.totalPcs)) {
+      AppToast.error('Cannot return more than the remaining amount.');
+      return;
+    }
+
     entries.add(entry);
-    boxController.clear();
-    pcsController.clear();
+    _clearDraftForKind(kind);
+    damagePcsController.clear();
     update();
   }
 
@@ -732,8 +1165,57 @@ class JobWorkReturnController extends GetxController {
     if (isViewOnly) return;
     final job = selectedIssue;
     if (job == null) return;
-    if (entries.isEmpty) {
-      AppToast.warning('Please add at least one Box-Pcs entry');
+
+    if (!isEditing) {
+      if (addReturnBoxCount > 0 || addReturnPerBoxPcs > 0) {
+        if (addReturnBoxCount <= 0 || addReturnPerBoxPcs <= 0) {
+          AppToast.warning('Please enter Box and Pcs');
+          return;
+        }
+        final draftDamage = addReturnDamagePcs < 0 ? 0 : addReturnDamagePcs;
+        if (job.pcs > 0 &&
+            alreadyReturnedPcs +
+                    entryTotalPcs +
+                    addReturnTotalPcs +
+                    entryTotalDamage +
+                    draftDamage >
+                job.pcs) {
+          AppToast.error('Cannot return more than the remaining pieces.');
+          return;
+        }
+        if (_exceedsRemainingAmount(entryTotalPcs + addReturnTotalPcs)) {
+          AppToast.error('Cannot return more than the remaining amount.');
+          return;
+        }
+        entries.add(
+          JobWorkReturnEntry(
+            isBox: true,
+            boxCount: addReturnBoxCount,
+            perBoxPcs: addReturnPerBoxPcs,
+          ),
+        );
+        returnBoxCountController.clear();
+      }
+      if (entries.isEmpty) {
+        AppToast.warning('Please add at least one return entry');
+        return;
+      }
+      final leftoverDamage = addReturnDamagePcs < 0 ? 0 : addReturnDamagePcs;
+      if (job.pcs > 0 &&
+          alreadyReturnedPcs +
+                  entryTotalPcs +
+                  entryTotalDamage +
+                  leftoverDamage >
+              job.pcs) {
+        AppToast.error('Cannot return more than the remaining pieces.');
+        return;
+      }
+      if (_exceedsRemainingAmount(entryTotalPcs)) {
+        AppToast.error('Cannot return more than the remaining amount.');
+        return;
+      }
+    } else if (entries.isEmpty) {
+      AppToast.warning('Please add at least one return entry');
       return;
     }
     if (issueDetId <= 0 || jobworkerId <= 0) {
@@ -761,24 +1243,50 @@ class JobWorkReturnController extends GetxController {
     }
     final serialNo = int.tryParse(serialController.text.trim()) ?? 0;
     final updating = isEditing;
+    final damageFromField = _toInt(damagePcsController);
 
-    final details = entries.map((entry) {
-      final totalPcs = entry.totalPcs;
+    final boxes = entries.where((e) => e.isBox).toList();
+    final pannis = entries.where((e) => e.isPanni).toList();
+    final cards = entries.where((e) => e.isCard).toList();
+    final rowCount = [boxes.length, pannis.length, cards.length].reduce(max);
+
+    final details = List.generate(rowCount, (i) {
+      final box = i < boxes.length ? boxes[i] : null;
+      final panni = i < pannis.length ? pannis[i] : null;
+      final card = i < cards.length ? cards[i] : null;
+
+      final totalPcs = (box?.totalPcs ?? 0) +
+          (panni?.totalPcs ?? 0) +
+          (card?.totalPcs ?? 0);
+
+      var damagePcs = (box?.damagePcs ?? 0) +
+          (panni?.damagePcs ?? 0) +
+          (card?.damagePcs ?? 0);
+      if (i == 0) damagePcs += damageFromField;
+
       return {
         'jobworkReturnDetailId': 0,
         'jobworkIssueDetId': issueDetId,
         'jobworkCategoryId': categoryId,
         'jobworkCategory': category,
         'number': issueNumber,
-        'box': entry.box,
-        'pcs': entry.pcs,
-        'totalPCS': totalPcs,
         'rate': rate,
         'amount': totalPcs * rate,
         'description': description.isEmpty ? category : description,
         'imageUrl': imageUrl,
+        'isBox': box != null,
+        'perBoxPcs': box?.perBoxPcs ?? 0,
+        'boxCount': box?.boxCount ?? 0,
+        'isPanni': panni != null,
+        'perPanniPcs': panni?.perPanniPcs ?? 0,
+        'panniCount': panni?.panniCount ?? 0,
+        'isCard': card != null,
+        'perCardPcs': card?.perCardPcs ?? 0,
+        'cardCount': card?.cardCount ?? 0,
+        'totalPCS': totalPcs,
+        'damagePcs': damagePcs,
       };
-    }).toList();
+    });
 
     final body = {
       'date': formDate.toUtc().toIso8601String(),
@@ -788,6 +1296,14 @@ class JobWorkReturnController extends GetxController {
       'remarks': remarkController.text.trim(),
       'returnDetail': details,
     };
+
+    dev.log(jsonEncode(body), name: 'RETURN_BODY');
+
+    print(
+      const JsonEncoder.withIndent('  ').convert(
+        Map<String, dynamic>.from(body)..remove('returnDetail'),
+      ),
+    );
 
     final apiName = updating
         ? '${Constants.updateJobworkReturn}/$editingReturnId'

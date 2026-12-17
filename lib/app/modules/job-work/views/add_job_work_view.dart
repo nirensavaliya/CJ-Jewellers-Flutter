@@ -9,6 +9,8 @@ import 'package:cj_jewellers/app/modules/bottom_bar/model/get_item_list.dart';
 import 'package:cj_jewellers/app/modules/job-work/controllers/job_work_controller.dart';
 import 'package:cj_jewellers/app/modules/job-work/model/jobwork_issue_line.dart';
 
+import '../../../commons/preview_image.dart';
+
 class AddJobWorkView extends GetView<JobWorkController> {
   const AddJobWorkView({super.key});
 
@@ -75,19 +77,19 @@ class AddJobWorkView extends GetView<JobWorkController> {
                 Row(
                   children: [
                     Expanded(child: _label('Job Work Category')),
-                    TextButton.icon(
-                      onPressed: () => _openCategoryMultiSelect(context),
-                      icon: const Icon(Icons.checklist_rounded, size: 18),
-                      label: Text(
-                        controller.issueLines.isEmpty
-                            ? 'Select'
-                            : '${controller.issueLines.length} selected',
-                        style: TextStyle(fontFamily: FontFamily.semiBold),
+                    if (controller.issueLines.isEmpty)
+                      TextButton.icon(
+                        onPressed: () => _openCategoryMultiSelect(context),
+                        icon: const Icon(Icons.checklist_rounded, size: 18),
+                        label: Text(
+                          'Select Item',
+                          style: TextStyle(fontFamily: FontFamily.semiBold),
+                        ),
+                        style: TextButton.styleFrom(
+                          elevation: 2,
+                          foregroundColor: AppColor.goldDark,
+                        ),
                       ),
-                      style: TextButton.styleFrom(
-                        foregroundColor: AppColor.goldDark,
-                      ),
-                    ),
                   ],
                 ),
                 if (controller.issueLines.isEmpty)
@@ -114,22 +116,53 @@ class AddJobWorkView extends GetView<JobWorkController> {
                   )
                 else
                   ...List.generate(controller.issueLines.length, (index) {
+                    final line = controller.issueLines[index];
                     return Padding(
                       padding: const EdgeInsets.only(bottom: 12),
                       child: _IssueLineCard(
-                        line: controller.issueLines[index],
+                        line: line,
                         decoration: _decoration(),
                         onChanged: controller.onRateOrPcsChanged,
                         onRemove: () => controller.removeIssueLine(index),
-                        onPickImage: (source) => controller.pickIssueImage(
-                          controller.issueLines[index],
-                          source,
-                        ),
+                        onHeaderTap: () =>
+                            controller.toggleIssueLineExpanded(index),
+                        onPickImage: (source) =>
+                            controller.pickIssueImage(line, source),
                         onRemoveImage: () =>
-                            controller.clearIssueImage(controller.issueLines[index]),
+                            controller.clearIssueImage(line),
+                        onToggle: () => controller.onPackToggle(line),
+                        onPackChanged: (v) =>
+                            controller.onPackFieldChanged(line, v),
                       ),
                     );
                   }),
+                if (controller.issueLines.isNotEmpty)
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton.icon(
+                      onPressed: () => _openCategoryMultiSelect(
+                        context,
+                        append: true,
+                      ),
+                      icon: const Icon(Icons.add_rounded, size: 18),
+                      label: Text(
+                        'Add Item',
+                        style: TextStyle(fontFamily: FontFamily.semiBold),
+                      ),
+                      style: TextButton.styleFrom(
+                        elevation: 2,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        side: BorderSide(
+                          style: BorderStyle.solid,
+                          color: AppColor.heading,
+                          width: 1.2,
+                        ),
+                        foregroundColor: AppColor.goldDark,
+                      ),
+                    ),
+                  ),
                 if (controller.issueLines.isNotEmpty) ...[
                   const SizedBox(height: 4),
                   Container(
@@ -391,7 +424,12 @@ class AddJobWorkView extends GetView<JobWorkController> {
                       color: AppColor.navy.withOpacity(0.5),
                     ),
                   ),
-
+                if (controller.issueLines.isNotEmpty) ...[
+                  const SizedBox(height: 22),
+                  _label('Summary'),
+                  const SizedBox(height: 8),
+                  _PackSummarySection(controller: controller),
+                ],
 
               ],
             ),
@@ -536,17 +574,338 @@ class AddJobWorkView extends GetView<JobWorkController> {
     );
   }
 
-  void _openCategoryMultiSelect(BuildContext context) {
+  void _openCategoryMultiSelect(
+    BuildContext context, {
+    bool append = false,
+  }) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      builder: (_) => const _CategoryMultiSelectSheet(),
+      builder: (_) => _CategoryMultiSelectSheet(append: append),
     );
   }
 
+}
+
+class _PackSummarySection extends StatelessWidget {
+  const _PackSummarySection({required this.controller});
+
+  final JobWorkController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        ...List.generate(controller.issueLines.length, (index) {
+          final line = controller.issueLines[index];
+          return Padding(
+            padding: EdgeInsets.only(
+              bottom: index == controller.issueLines.length - 1 ? 0 : 10,
+            ),
+            child: _PackSummaryLine(index: index, line: line),
+          );
+        }),
+        const SizedBox(height: 10),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: AppColor.navy,
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Column(
+            children: [
+              if (controller.formTotalBoxCount > 0 ||
+                  controller.issueLines.any((l) => l.isBox))
+                _PackTotalRow(
+                  label: 'Total Box',
+                  value:
+                      '${controller.formTotalBoxCount}  ·  ${controller.formTotalBoxPcs} Pcs',
+                ),
+              if (controller.formTotalPanniCount > 0 ||
+                  controller.issueLines.any((l) => l.isPanni))
+                _PackTotalRow(
+                  label: 'Total Panni',
+                  value:
+                      '${controller.formTotalPanniCount}  ·  ${controller.formTotalPanniPcs} Pcs',
+                ),
+              if (controller.formTotalCardCount > 0 ||
+                  controller.issueLines.any((l) => l.isCard))
+                _PackTotalRow(
+                  label: 'Total Card',
+                  value:
+                      '${controller.formTotalCardCount}  ·  ${controller.formTotalCardPcs} Pcs',
+                ),
+              if (!controller.hasAnyPack)
+                const _PackTotalRow(
+                  label: 'Pack',
+                  value: 'None added',
+                ),
+              _PackTotalRow(
+                label: 'Total Qty',
+                value: '${controller.formTotalQty} Pcs',
+              ),
+              _PackTotalRow(
+                label: 'Amount',
+                value: controller.formTotalAmount.toStringAsFixed(2),
+                isLast: true,
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _PackSummaryLine extends StatelessWidget {
+  const _PackSummaryLine({
+    required this.index,
+    required this.line,
+  });
+
+  final int index;
+  final JobWorkIssueLine line;
+
+  @override
+  Widget build(BuildContext context) {
+    final packs = <Widget>[];
+    if (line.isBox) {
+      packs.add(
+        _PackSummaryRow(
+          title: 'Box',
+          perLabel: 'Per Box',
+          perPcs: line.perBoxPcs,
+          countLabel: 'Box Count',
+          count: line.boxCount,
+        ),
+      );
+    }
+    if (line.isPanni) {
+      packs.add(
+        _PackSummaryRow(
+          title: 'Panni',
+          perLabel: 'Per Panni',
+          perPcs: line.perPanniPcs,
+          countLabel: 'Panni Count',
+          count: line.panniCount,
+        ),
+      );
+    }
+    if (line.isCard) {
+      packs.add(
+        _PackSummaryRow(
+          title: 'Card',
+          perLabel: 'Per Card',
+          perPcs: line.perCardPcs,
+          countLabel: 'Card Count',
+          count: line.cardCount,
+        ),
+      );
+    }
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColor.goldDark.withOpacity(0.28)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '${index + 1}. ${line.category.jobworkCategoryName}',
+                  style: TextStyle(
+                    fontFamily: FontFamily.semiBold,
+                    fontSize: 14,
+                    color: AppColor.navy,
+                  ),
+                ),
+              ),
+              Text(
+                '${line.pcs} Pcs',
+                style: TextStyle(
+                  fontFamily: FontFamily.semiBold,
+                  fontSize: 13,
+                  color: AppColor.goldDark,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Number ${line.number}  ·  Rate ${line.rate.toStringAsFixed(2)}  ·  Amount ${line.amount.toStringAsFixed(2)}',
+            style: TextStyle(
+              fontSize: 11.5,
+              color: AppColor.navy.withOpacity(0.55),
+            ),
+          ),
+          const SizedBox(height: 10),
+          if (packs.isEmpty)
+            Text(
+              'No Box, Panni or Card added',
+              style: TextStyle(
+                fontSize: 12.5,
+                color: AppColor.navy.withOpacity(0.45),
+              ),
+            )
+          else
+            ...packs,
+        ],
+      ),
+    );
+  }
+}
+
+class _PackSummaryRow extends StatelessWidget {
+  const _PackSummaryRow({
+    required this.title,
+    required this.perLabel,
+    required this.perPcs,
+    required this.countLabel,
+    required this.count,
+  });
+
+  final String title;
+  final String perLabel;
+  final int perPcs;
+  final String countLabel;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+      decoration: BoxDecoration(
+        color: AppColor.navy.withOpacity(0.04),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: TextStyle(
+              fontFamily: FontFamily.semiBold,
+              fontSize: 12.5,
+              color: AppColor.navy,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              Expanded(child: _metric(perLabel, '$perPcs')),
+              _symbol('×'),
+              Expanded(child: _metric(countLabel, '$count')),
+              _symbol('='),
+              Expanded(
+                child: _metric('Total', '${perPcs * count}', highlight: true),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _symbol(String text) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontFamily: FontFamily.semiBold,
+          color: AppColor.navy.withOpacity(0.45),
+        ),
+      ),
+    );
+  }
+
+  Widget _metric(String label, String value, {bool highlight = false}) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(
+          color: highlight ? AppColor.navy : AppColor.goldDark.withOpacity(0.18),
+        ),
+      ),
+      child: Column(
+        children: [
+          Text(
+            label,
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 10,
+              color: AppColor.navy.withOpacity(0.5),
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            value,
+            style: TextStyle(
+              fontFamily: FontFamily.semiBold,
+              fontSize: 13,
+              color: highlight ? AppColor.goldDark : AppColor.navy,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PackTotalRow extends StatelessWidget {
+  const _PackTotalRow({
+    required this.label,
+    required this.value,
+    this.isLast = false,
+  });
+
+  final String label;
+  final String value;
+  final bool isLast;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.only(bottom: isLast ? 0 : 10),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 12.5,
+                color: Colors.white.withOpacity(0.7),
+              ),
+            ),
+          ),
+          Text(
+            value,
+            style: TextStyle(
+              fontFamily: FontFamily.semiBold,
+              fontSize: 14,
+              color: AppColor.goldLight,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _IssueLineCard extends StatelessWidget {
@@ -555,16 +914,22 @@ class _IssueLineCard extends StatelessWidget {
     required this.decoration,
     required this.onChanged,
     required this.onRemove,
+    required this.onHeaderTap,
     required this.onPickImage,
     required this.onRemoveImage,
+    required this.onToggle,
+    required this.onPackChanged,
   });
 
   final JobWorkIssueLine line;
   final InputDecoration decoration;
   final ValueChanged<String> onChanged;
   final VoidCallback onRemove;
+  final VoidCallback onHeaderTap;
   final ValueChanged<ImageSource> onPickImage;
   final VoidCallback onRemoveImage;
+  final VoidCallback onToggle;
+  final ValueChanged<String> onPackChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -581,12 +946,31 @@ class _IssueLineCard extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: Text(
-                  line.category.jobworkCategoryName,
-                  style: TextStyle(
-                    fontFamily: FontFamily.semiBold,
-                    fontSize: 14.5,
-                    color: AppColor.navy,
+                child: InkWell(
+                  onTap: onHeaderTap,
+                  borderRadius: BorderRadius.circular(8),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            line.category.jobworkCategoryName,
+                            style: TextStyle(
+                              fontFamily: FontFamily.semiBold,
+                              fontSize: 14.5,
+                              color: AppColor.navy,
+                            ),
+                          ),
+                        ),
+                        Icon(
+                          line.isExpanded
+                              ? Icons.expand_less_rounded
+                              : Icons.expand_more_rounded,
+                          color: AppColor.navy,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -599,91 +983,203 @@ class _IssueLineCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Expanded(
-                child: _miniField(
-                  label: 'Number',
-                  controller: line.numberController,
-                  keyboardType: TextInputType.number,
-                  onChanged: onChanged,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _miniField(
-                  label: 'Pcs',
-                  controller: line.pcsController,
-                  keyboardType: TextInputType.number,
-                  onChanged: onChanged,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: _miniField(
-                  label: 'Rate',
-                  controller: line.rateController,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
+          if (line.isExpanded) ...[
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: _miniField(
+                    label: 'Number',
+                    controller: line.numberController,
+                    keyboardType: TextInputType.number,
+                    onChanged: onChanged,
                   ),
-                  onChanged: onChanged,
                 ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Amount',
-                      style: TextStyle(
-                        fontFamily: FontFamily.semiBold,
-                        fontSize: 12,
-                        color: AppColor.navy,
-                      ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _miniField(
+                    label: 'Pcs',
+                    controller: line.pcsController,
+                    keyboardType: TextInputType.number,
+                    onChanged: onChanged,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: _miniField(
+                    label: 'Rate',
+                    controller: line.rateController,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
                     ),
-                    const SizedBox(height: 7),
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 14,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColor.cream,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: Colors.black.withOpacity(0.08),
-                        ),
-                      ),
-                      child: Text(
-                        line.amount.toStringAsFixed(2),
+                    onChanged: onChanged,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Amount',
                         style: TextStyle(
                           fontFamily: FontFamily.semiBold,
+                          fontSize: 12,
                           color: AppColor.navy,
                         ),
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: 7),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 14,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColor.cream,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: Colors.black.withOpacity(0.08),
+                          ),
+                        ),
+                        child: Text(
+                          line.amount.toStringAsFixed(2),
+                          style: TextStyle(
+                            fontFamily: FontFamily.semiBold,
+                            color: AppColor.navy,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            // _miniField(
+            //   label: 'Description',
+            //   controller: line.descriptionController,
+            //   hint: 'Item description',
+            // ),
+            // const SizedBox(height: 10),
+            const SizedBox(height: 10),
+            _packSection(
+              title: 'Box',
+              value: line.isBox,
+              onCheck: (v) {
+                line.isBox = v ?? false;
+                onToggle();
+              },
+              perLabel: 'Per Box Pcs',
+              perController: line.perBoxPcsController,
+              countLabel: 'Box Count',
+              countController: line.boxCountController,
+              onPackChanged: onPackChanged,
+            ),
+            _packSection(
+              title: 'Panni',
+              value: line.isPanni,
+              onCheck: (v) {
+                line.isPanni = v ?? false;
+                onToggle();
+              },
+              perLabel: 'Per Panni Pcs',
+              perController: line.perPanniPcsController,
+              countLabel: 'Panni Count',
+              countController: line.panniCountController,
+              onPackChanged: onPackChanged,
+            ),
+            _packSection(
+              title: 'Card',
+              value: line.isCard,
+              onCheck: (v) {
+                line.isCard = v ?? false;
+                onToggle();
+              },
+              perLabel: 'Per Card Pcs',
+              perController: line.perCardPcsController,
+              countLabel: 'Card Count',
+              countController: line.cardCountController,
+              onPackChanged: onPackChanged,
+            ),
+            const SizedBox(height: 10),
+            _photoSection(),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _packSection({
+    required String title,
+    required bool value,
+    required ValueChanged<bool?> onCheck,
+    required String perLabel,
+    required TextEditingController perController,
+    required String countLabel,
+    required TextEditingController countController,
+    required ValueChanged<String> onPackChanged,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        InkWell(
+          onTap: () => onCheck(!value),
+          child: Row(
+            children: [
+              SizedBox(
+                height: 32,
+                width: 32,
+                child: Checkbox(
+                  value: value,
+                  activeColor: AppColor.navy,
+                  onChanged: onCheck,
+                  visualDensity: VisualDensity.compact,
+                ),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                title,
+                style: TextStyle(
+                  fontFamily: FontFamily.semiBold,
+                  fontSize: 13.5,
+                  color: AppColor.navy,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 10),
-          _miniField(
-            label: 'Description',
-            controller: line.descriptionController,
-            hint: 'Item description',
+        ),
+        if (value) ...[
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              Expanded(
+                child: _miniField(
+                  label: perLabel,
+                  controller: perController,
+                  keyboardType: TextInputType.number,
+                  onChanged: onPackChanged,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _miniField(
+                  label: countLabel,
+                  controller: countController,
+                  keyboardType: TextInputType.number,
+                  onChanged: onPackChanged,
+                  readOnly: true
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 10),
-          _photoSection(),
+          const SizedBox(height: 6),
         ],
-      ),
+      ],
     );
   }
 
@@ -701,43 +1197,62 @@ class _IssueLineCard extends StatelessWidget {
         ),
         const SizedBox(height: 7),
         if (line.hasImage) ...[
-          Stack(
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: line.hasLocalImage
-                    ? Image.memory(
-                  line.imageBytes!,
-                  height: 150,
-                  width: double.infinity,
-                  fit: BoxFit.cover,
-                )
-                    : Image.network(
-                  line.imageUrl,
-                  height: 150,
-                  width: double.infinity,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => Container(
+          GestureDetector(
+            onTap: () => showImagePreview(Get.context!,line.imageUrl,line.category.jobworkCategoryName ),
+            child: Stack(
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: line.hasLocalImage
+                      ? Image.memory(
+                    line.imageBytes!,
                     height: 150,
-                    alignment: Alignment.center,
-                    color: Colors.black12,
-                    child: const Text('Image load failed'),
+                    width: double.infinity,
+                    fit: BoxFit.cover,
+                  )
+                      : Image.network(
+                    line.imageUrl,
+                    height: 150,
+                    width: double.infinity,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => Container(
+                      height: 150,
+                      alignment: Alignment.center,
+                      color: Colors.black12,
+                      child: const Text('Image load failed'),
+                    ),
                   ),
                 ),
-              ),
-              Positioned(
-                top: 8,
-                right: 8,
-                child: GestureDetector(
-                  onTap: onRemoveImage,
-                  child: const CircleAvatar(
-                    radius: 14,
-                    backgroundColor: Colors.black54,
-                    child: Icon(Icons.close, size: 16, color: Colors.white),
+                Positioned(
+                  top: 8,
+                  right: 44,
+                  child: GestureDetector(
+                    onTap: () => showImagePreview(Get.context!,line.imageUrl,line.category.jobworkCategoryName ),
+                    child: const CircleAvatar(
+                      radius: 14,
+                      backgroundColor: Colors.black54,
+                      child: Icon(
+                        Icons.remove_red_eye_outlined,
+                        size: 16,
+                        color: Colors.white,
+                      ),
+                    ),
                   ),
                 ),
-              ),
-            ],
+                Positioned(
+                  top: 8,
+                  right: 8,
+                  child: GestureDetector(
+                    onTap: onRemoveImage,
+                    child: const CircleAvatar(
+                      radius: 14,
+                      backgroundColor: Colors.black54,
+                      child: Icon(Icons.close, size: 16, color: Colors.white),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 8),
         ],
@@ -779,12 +1294,78 @@ class _IssueLineCard extends StatelessWidget {
     );
   }
 
+  void _showFullImage(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (dialogContext) => Dialog(
+        backgroundColor: Colors.black,
+        insetPadding: const EdgeInsets.all(12),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Stack(
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: InteractiveViewer(
+                minScale: 1,
+                maxScale: 4,
+                child: Center(
+                  child: line.hasLocalImage
+                      ? Image.memory(
+                    line.imageBytes!,
+                    fit: BoxFit.contain,
+                  )
+                      : Image.network(
+                    line.imageUrl,
+                    fit: BoxFit.contain,
+                    loadingBuilder: (_, child, progress) {
+                      if (progress == null) return child;
+                      return const SizedBox(
+                        height: 200,
+                        child: Center(
+                          child: CircularProgressIndicator(
+                            color: Colors.white,
+                          ),
+                        ),
+                      );
+                    },
+                    errorBuilder: (_, __, ___) => const Padding(
+                      padding: EdgeInsets.all(40),
+                      child: Text(
+                        'Image load failed',
+                        style: TextStyle(color: Colors.white),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              top: 8,
+              right: 8,
+              child: GestureDetector(
+                onTap: () => Navigator.pop(dialogContext),
+                child: const CircleAvatar(
+                  radius: 16,
+                  backgroundColor: Colors.black54,
+                  child: Icon(Icons.close, size: 18, color: Colors.white),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _miniField({
     required String label,
     required TextEditingController controller,
     String? hint,
     TextInputType? keyboardType,
     ValueChanged<String>? onChanged,
+    bool readOnly = false, // NEW
   }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -800,6 +1381,7 @@ class _IssueLineCard extends StatelessWidget {
         const SizedBox(height: 7),
         TextFormField(
           controller: controller,
+          readOnly: readOnly, // NEW
           keyboardType: keyboardType,
           onChanged: onChanged,
           cursorColor: AppColor.goldDark,
@@ -821,7 +1403,9 @@ class _IssueLineCard extends StatelessWidget {
 }
 
 class _CategoryMultiSelectSheet extends StatefulWidget {
-  const _CategoryMultiSelectSheet();
+  const _CategoryMultiSelectSheet({this.append = false});
+
+  final bool append;
 
   @override
   State<_CategoryMultiSelectSheet> createState() =>
@@ -836,7 +1420,10 @@ class _CategoryMultiSelectSheetState extends State<_CategoryMultiSelectSheet> {
   void initState() {
     super.initState();
     final c = Get.find<JobWorkController>();
-    _selected = Set<int>.from(c.selectedCategoryIds);
+    // Add Item: selection blank, taaki same category dobara pick ho sake
+    _selected = widget.append
+        ? <int>{}
+        : Set<int>.from(c.selectedCategoryIds);
   }
 
   @override
@@ -860,97 +1447,103 @@ class _CategoryMultiSelectSheetState extends State<_CategoryMultiSelectSheet> {
             top: 12,
             bottom: MediaQuery.of(context).viewInsets.bottom + 16,
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: Colors.black26,
-                  borderRadius: BorderRadius.circular(999),
-                ),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'Select Categories',
-                style: TextStyle(
-                  fontFamily: FontFamily.semiBold,
-                  fontSize: 16,
-                  color: AppColor.navy,
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                onChanged: (v) => setState(() => _query = v),
-                decoration: InputDecoration(
-                  hintText: 'Search category...',
-                  prefixIcon: const Icon(Icons.search, color: AppColor.goldDark),
-                  filled: true,
-                  fillColor: Colors.white,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: Colors.black26,
+                    borderRadius: BorderRadius.circular(999),
                   ),
                 ),
-              ),
-              const SizedBox(height: 8),
-              ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxHeight: MediaQuery.of(context).size.height * 0.45,
+                const SizedBox(height: 12),
+                Text(
+                  widget.append ? 'Add Item' : 'Select Item',
+                  style: TextStyle(
+                    fontFamily: FontFamily.semiBold,
+                    fontSize: 16,
+                    color: AppColor.navy,
+                  ),
                 ),
-                child: list.isEmpty
-                    ? const Padding(
-                  padding: EdgeInsets.all(24),
-                  child: Text('No categories found'),
-                )
-                    : ListView.builder(
-                  shrinkWrap: true,
-                  itemCount: list.length,
-                  itemBuilder: (_, i) {
-                    final cat = list[i];
-                    final checked =
-                    _selected.contains(cat.jobworkCategoryId);
-                    return CheckboxListTile(
-                      value: checked,
-                      activeColor: AppColor.navy,
-                      title: Text(cat.jobworkCategoryName),
-                      controlAffinity: ListTileControlAffinity.leading,
-                      onChanged: (v) {
-                        setState(() {
-                          if (v == true) {
-                            _selected.add(cat.jobworkCategoryId);
-                          } else {
-                            _selected.remove(cat.jobworkCategoryId);
-                          }
-                        });
-                      },
-                    );
-                  },
-                ),
-              ),
-              const SizedBox(height: 10),
-              SizedBox(
-                width: double.infinity,
-                height: 48,
-                child: ElevatedButton(
-                  onPressed: () {
-                    controller.setSelectedCategories(_selected);
-                    Navigator.pop(context);
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColor.navy,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
+                const SizedBox(height: 12),
+                TextField(
+                  onChanged: (v) => setState(() => _query = v),
+                  decoration: InputDecoration(
+                    hintText: 'Search category...',
+                    prefixIcon: const Icon(Icons.search, color: AppColor.goldDark),
+                    filled: true,
+                    fillColor: Colors.white,
+                    border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
                   ),
-                  child: Text(
-                    'Done (${_selected.length})',
-                    style: TextStyle(fontFamily: FontFamily.semiBold),
+                ),
+                const SizedBox(height: 8),
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxHeight: MediaQuery.of(context).size.height * 0.45,
+                  ),
+                  child: list.isEmpty
+                      ? const Padding(
+                    padding: EdgeInsets.all(24),
+                    child: Text('No categories found'),
+                  )
+                      : ListView.builder(
+                    shrinkWrap: true,
+                    itemCount: list.length,
+                    itemBuilder: (_, i) {
+                      final cat = list[i];
+                      final checked =
+                      _selected.contains(cat.jobworkCategoryId);
+                      return CheckboxListTile(
+                        value: checked,
+                        activeColor: AppColor.navy,
+                        title: Text(cat.jobworkCategoryName),
+                        controlAffinity: ListTileControlAffinity.leading,
+                        onChanged: (v) {
+                          setState(() {
+                            if (v == true) {
+                              _selected.add(cat.jobworkCategoryId);
+                            } else {
+                              _selected.remove(cat.jobworkCategoryId);
+                            }
+                          });
+                        },
+                      );
+                    },
                   ),
                 ),
-              ),
-            ],
+                const SizedBox(height: 10),
+                SizedBox(
+                  width: double.infinity,
+                  height: 48,
+                  child: ElevatedButton(
+                    onPressed: () {
+                      if (widget.append) {
+                        controller.addIssueLines(_selected);
+                      } else {
+                        controller.setSelectedCategories(_selected);
+                      }
+                      Navigator.pop(context);
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColor.navy,
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    child: Text(
+                      'Done (${_selected.length})',
+                      style: TextStyle(fontFamily: FontFamily.semiBold),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

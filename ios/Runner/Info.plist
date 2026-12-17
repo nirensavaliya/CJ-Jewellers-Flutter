@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
 	<key>NSCameraUsageDescription</key>
-	<string>Camera is used to capture Job Work issue photos.</string>
+	<string>Camera is used for Job Work photos and employee face enrollment.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Photo library is used to attach Job Work issue photos.</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
@@ -30,6 +30,8 @@
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSFaceIDUsageDescription</key>
+    <string>Authenticate using biometrics</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
