@@ -26,7 +26,6 @@ class FaceEmbeddingService {
   static const int modelInputSize = 112;
   static const String modelAsset = 'assets/models/face_512.tflite';
 
-  // ArcFace standard 5 points on 112x112
   static const _ref = [
     [38.2946, 51.6963],
     [73.5318, 51.5014],

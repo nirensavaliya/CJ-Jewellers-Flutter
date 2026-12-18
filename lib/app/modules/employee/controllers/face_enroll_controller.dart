@@ -27,8 +27,15 @@ class FaceEnrollController extends GetxController {
   bool cameraReady = false;
   bool isProcessing = false;
   bool torchOn = false;
-  String statusText = 'Position your face';
+  bool scanCompleted = false;
+  String statusText = 'Look up';
+  String bottomMessage = 'Follow the dots around the circle';
   List<double>? lastEmbedding;
+
+  /// 0=Top, 1=Right, 2=Bottom, 3=Left, 4=Center
+  int scanStep = 0;
+  static const int totalScanSteps = 5;
+  int get filledDots => scanStep.clamp(0, totalScanSteps);
 
   final _embedService = FaceEmbeddingService();
   late final FaceDetector _liveDetector = FaceDetector(
@@ -43,8 +50,16 @@ class FaceEnrollController extends GetxController {
   bool _disposed = false;
   bool _streamBusy = false;
   bool _streaming = false;
-  int _goodFrames = 0;
-  static const int _goodFramesNeeded = 6;
+  int _stepFrames = 0;
+  static const int _stepFramesNeeded = 5;
+
+  void _resetScanGuide() {
+    scanStep = 0;
+    _stepFrames = 0;
+    scanCompleted = false;
+    statusText = 'Look up';
+    bottomMessage = 'Follow the dots around the circle';
+  }
 
   @override
   void onInit() {
@@ -120,7 +135,7 @@ class FaceEnrollController extends GetxController {
     final previous = cameraController;
     cameraController = null;
     cameraReady = false;
-    _goodFrames = 0;
+    _stepFrames = 0;
     update();
 
     if (previous != null) {
@@ -151,7 +166,7 @@ class FaceEnrollController extends GetxController {
       cameraController = controller;
       cameraReady = true;
       torchOn = false;
-      statusText = 'Position your face';
+      _resetScanGuide();
       update();
       await _startLiveDetect();
     } catch (e, st) {
@@ -214,6 +229,7 @@ class FaceEnrollController extends GetxController {
       if (input == null) {
         if (statusText != 'Camera scan not ready') {
           statusText = 'Camera scan not ready';
+          bottomMessage = 'Please wait, camera is starting…';
           update();
         }
         return;
@@ -226,24 +242,39 @@ class FaceEnrollController extends GetxController {
         cam,
         cam.description.sensorOrientation,
       );
-      final tip = _guideFromFaces(
+      final guide = _guideFromFaces(
         faces,
         image,
         rotation ?? InputImageRotation.rotation0deg,
       );
-      if (statusText != tip) {
-        statusText = tip;
-        update();
-      }
 
-      if (tip == 'Hold still…') {
-        _goodFrames++;
-        if (_goodFrames >= _goodFramesNeeded) {
-          _goodFrames = 0;
-          await _autoCapture();
+      final changed = statusText != guide.tip ||
+          bottomMessage != guide.detail ||
+          scanStep != guide.step;
+      statusText = guide.tip;
+      bottomMessage = guide.detail;
+      if (changed) update();
+
+      if (guide.stepReady) {
+        _stepFrames++;
+        if (_stepFrames >= _stepFramesNeeded) {
+          _stepFrames = 0;
+          if (scanStep < totalScanSteps - 1) {
+            scanStep++;
+            statusText = _stepTip(scanStep);
+            bottomMessage = _stepDetail(scanStep);
+            update();
+          } else {
+            scanStep = totalScanSteps;
+            scanCompleted = true;
+            statusText = 'Scan complete';
+            bottomMessage = 'Face scan completed. Capturing photo…';
+            update();
+            await _autoCapture();
+          }
         }
       } else {
-        _goodFrames = 0;
+        _stepFrames = 0;
       }
     } catch (e) {
       debugPrint('live detect: $e');
@@ -252,13 +283,56 @@ class FaceEnrollController extends GetxController {
     }
   }
 
-  String _guideFromFaces(
+  String _stepTip(int step) {
+    switch (step) {
+      case 0:
+        return 'Look up';
+      case 1:
+        return 'Look right';
+      case 2:
+        return 'Look down';
+      case 3:
+        return 'Look left';
+      default:
+        return 'Look straight';
+    }
+  }
+
+  String _stepDetail(int step) {
+    switch (step) {
+      case 0:
+        return 'Slowly tilt your face upward';
+      case 1:
+        return 'Turn your face to the right';
+      case 2:
+        return 'Slowly tilt your face downward';
+      case 3:
+        return 'Turn your face to the left';
+      default:
+        return 'Keep your face in the center and hold still';
+    }
+  }
+
+  _FaceGuideResult _guideFromFaces(
     List<Face> faces,
     CameraImage image,
     InputImageRotation rotation,
   ) {
-    if (faces.isEmpty) return 'Position your face';
-    if (faces.length > 1) return 'Only one face';
+    final step = scanStep.clamp(0, totalScanSteps - 1);
+    if (faces.isEmpty) {
+      return _FaceGuideResult(
+        tip: 'Position your face',
+        detail: 'Keep your face inside the circle',
+        step: step,
+      );
+    }
+    if (faces.length > 1) {
+      return _FaceGuideResult(
+        tip: 'Only one face',
+        detail: 'Keep only one face in the frame',
+        step: step,
+      );
+    }
 
     final face = faces.first;
     final box = face.boundingBox;
@@ -267,26 +341,83 @@ class FaceEnrollController extends GetxController {
     final imgH = size.height <= 0 ? 1.0 : size.height;
     final faceArea = (box.width * box.height) / (imgW * imgH);
 
-    if (faceArea < 0.08) return 'Move closer';
-    if (faceArea > 0.70) return 'Move back';
+    if (faceArea < 0.08) {
+      return _FaceGuideResult(
+        tip: 'Move closer',
+        detail: 'Bring your face closer to the camera',
+        step: step,
+      );
+    }
+    if (faceArea > 0.70) {
+      return _FaceGuideResult(
+        tip: 'Move back',
+        detail: 'Move a little away from the camera',
+        step: step,
+      );
+    }
 
     final cx = box.center.dx / imgW;
     final cy = box.center.dy / imgH;
-    if (cx < 0.18 || cx > 0.82 || cy < 0.16 || cy > 0.84) {
-      return 'Center your face';
+    if (cx < 0.16 || cx > 0.84 || cy < 0.14 || cy > 0.86) {
+      return _FaceGuideResult(
+        tip: 'Center your face',
+        detail: 'Keep your face inside the round frame',
+        step: step,
+      );
     }
 
-    final yaw = (face.headEulerAngleY ?? 0).abs();
-    final pitch = (face.headEulerAngleX ?? 0).abs();
-    if (yaw > 28 || pitch > 28) return 'Look straight';
+    var yaw = face.headEulerAngleY ?? 0;
+    var pitch = face.headEulerAngleX ?? 0;
+    // Front camera often mirrors yaw/pitch signs
+    if (cameraController?.description.lensDirection ==
+        CameraLensDirection.front) {
+      yaw = -yaw;
+      pitch = -pitch;
+    }
+    final ready = _isStepPoseReady(step, yaw: yaw, pitch: pitch);
+    if (!ready) {
+      return _FaceGuideResult(
+        tip: _stepTip(step),
+        detail: _stepDetail(step),
+        step: step,
+      );
+    }
 
-    return 'Hold still…';
+    return _FaceGuideResult(
+      tip: step == totalScanSteps - 1 ? 'Hold still…' : _stepTip(step),
+      detail: step == totalScanSteps - 1
+          ? 'Perfect. Hold still to complete scan'
+          : 'Good. Hold this pose…',
+      step: step,
+      stepReady: true,
+    );
+  }
+
+  bool _isStepPoseReady(
+    int step, {
+    required double yaw,
+    required double pitch,
+  }) {
+    // Front camera: yaw/pitch signs can flip by device; use clear thresholds.
+    switch (step) {
+      case 0: // Top / look up
+        return pitch <= -10;
+      case 1: // Right
+        return yaw >= 12;
+      case 2: // Bottom / look down
+        return pitch >= 10;
+      case 3: // Left
+        return yaw <= -12;
+      default: // Center / straight
+        return yaw.abs() <= 12 && pitch.abs() <= 12;
+    }
   }
 
   Future<void> _autoCapture() async {
     if (isProcessing || _disposed) return;
     isProcessing = true;
     statusText = 'Capturing…';
+    bottomMessage = 'Please wait, capturing your face photo…';
     update();
 
     await _stopStream();
@@ -347,8 +478,10 @@ class FaceEnrollController extends GetxController {
       final result = await _embedService.enrollFromFile(File(shot.path));
       if (!result.ok) {
         statusText = result.message;
+        bottomMessage = 'Scan failed. Please follow the dots and try again.';
         AppToast.warning(result.message);
         isProcessing = false;
+        _resetScanGuide();
         update();
         await _startLiveDetect();
         return;
@@ -369,40 +502,53 @@ class FaceEnrollController extends GetxController {
 
         if (!matched.ok) {
           statusText = matched.message;
+          bottomMessage = 'Face not matched. Please try again.';
           AppToast.error(matched.message);
           isProcessing = false;
+          _resetScanGuide();
           update();
           await _startLiveDetect();
           return;
         }
 
-        statusText = 'Matched: ${matched.employeeName}';
+        statusText = 'Scan completed';
+        bottomMessage =
+            'Face matched successfully: ${matched.employeeName}';
         AppToast.success('Face matched: ${matched.employeeName}');
         isProcessing = false;
         update();
 
-        await Future<void>.delayed(const Duration(milliseconds: 400));
+        await Future<void>.delayed(const Duration(milliseconds: 900));
         if (_disposed) return;
         _popWithResult(matched.employeeId);
         return;
       }
 
       statusText = 'Registering face…';
+      bottomMessage = 'Uploading face photo and embedding…';
       update();
 
-      final registered = await _registerEmployeeFace(result.embedding);
+      final registered = await _registerEmployeeFace(
+        result.embedding,
+        imagePath: shot.path,
+      );
       if (_disposed) return;
 
       if (!registered.ok) {
         statusText = registered.message;
+        bottomMessage = 'Registration failed. Please try again.';
         AppToast.error(registered.message);
         isProcessing = false;
+        _resetScanGuide();
         update();
         await _startLiveDetect();
         return;
       }
 
-      statusText = 'Face added successfully';
+      statusText = 'Scan completed';
+      bottomMessage = registered.message.isEmpty
+          ? 'Face enrolled successfully for $employeeName'
+          : registered.message;
       AppToast.success(
         registered.message.isEmpty
             ? 'Face enrolled for $employeeName'
@@ -411,14 +557,16 @@ class FaceEnrollController extends GetxController {
       isProcessing = false;
       update();
 
-      await Future<void>.delayed(const Duration(milliseconds: 400));
+      await Future<void>.delayed(const Duration(milliseconds: 900));
       if (_disposed) return;
       // Get.back() open snackbar close kar deta hai, isliye route seedha pop karo
       _popWithResult(true);
     } catch (e, st) {
       debugPrint('Face enroll error: $e\n$st');
       statusText = 'Try again';
+      bottomMessage = 'Something went wrong. Please scan again.';
       isProcessing = false;
+      _resetScanGuide();
       update();
       AppToast.error('Face enroll error: $e');
       await _startLiveDetect();
@@ -482,8 +630,9 @@ class FaceEnrollController extends GetxController {
   }
 
   Future<_RegisterFaceResult> _registerEmployeeFace(
-    List<double> embedding,
-  ) async {
+    List<double> embedding, {
+    required String imagePath,
+  }) async {
     if (employeeId <= 0) {
       return _RegisterFaceResult.fail('Invalid employee');
     }
@@ -499,8 +648,13 @@ class FaceEnrollController extends GetxController {
     }
 
     try {
+      final bytes = await File(imagePath).readAsBytes();
+      if (bytes.isEmpty) {
+        return _RegisterFaceResult.fail('Face photo capture failed');
+      }
       final body = {
         'employeeId': employeeId,
+        'imageBase64': base64Encode(bytes),
         'embedding': embedding,
       };
       final data = await APIFunction().apiCall(
@@ -559,6 +713,20 @@ class FaceEnrollController extends GetxController {
     _embedService.dispose();
     super.onClose();
   }
+}
+
+class _FaceGuideResult {
+  final String tip;
+  final String detail;
+  final int step;
+  final bool stepReady;
+
+  const _FaceGuideResult({
+    required this.tip,
+    required this.detail,
+    required this.step,
+    this.stepReady = false,
+  });
 }
 
 class _RegisterFaceResult {

@@ -1,4 +1,5 @@
 import 'package:cj_jewellers/app/commons/all.dart';
+import 'package:cj_jewellers/app/commons/preview_image.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:cj_jewellers/app/commons/app_color.dart';
@@ -105,16 +106,32 @@ class _EmployeeTile extends StatelessWidget {
       ),
       child: Row(
         children: [
-          CircleAvatar(
-            radius: 22,
-            backgroundColor: AppColor.navy.withOpacity(0.08),
-            child: Text(
-              employee.name.isNotEmpty ? employee.name[0].toUpperCase() : '?',
-              style: TextStyle(
-                fontFamily: FontFamily.semiBold,
-                color: AppColor.navy,
-                fontSize: 18,
-              ),
+          GestureDetector(
+            onTap: employee.hasFaceImage
+                ? () => showImagePreview(
+                      context,
+                      employee.imageUrl,
+                      employee.name,
+                    )
+                : null,
+            child: CircleAvatar(
+              radius: 22,
+              backgroundColor: AppColor.navy.withOpacity(0.08),
+              backgroundImage: employee.hasFaceImage
+                  ? NetworkImage(employee.imageUrl)
+                  : null,
+              child: employee.hasFaceImage
+                  ? null
+                  : Text(
+                      employee.name.isNotEmpty
+                          ? employee.name[0].toUpperCase()
+                          : '?',
+                      style: TextStyle(
+                        fontFamily: FontFamily.semiBold,
+                        color: AppColor.navy,
+                        fontSize: 18,
+                      ),
+                    ),
             ),
           ),
           const SizedBox(width: 12),

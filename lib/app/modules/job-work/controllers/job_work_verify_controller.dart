@@ -271,7 +271,7 @@ class JobWorkVerifyController extends GetxController {
 
     final body = {
       'isVerified': true,
-      'signBase64': base64Encode(verifySignBytes!),
+      'signBase64': '',
       'faceEmployeeId': faceEmployeeId,
       'returndetailids': selectedDetailIds
           .map((id) => {'jobworkreturndetailid': id})

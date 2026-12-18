@@ -169,6 +169,7 @@ class EmployeeListController extends GetxController {
           employees[idx] = employees[idx].copyWith(
             embeddingRegistered: false,
             faceEmbedding: const [],
+            imageUrl: '',
           );
           update();
         }

@@ -30,6 +30,7 @@ class EmployeeModel {
   final int id;
   final String name;
   final String mobileNumber;
+  final String imageUrl;
   List<double>? faceEmbedding;
   bool embeddingRegistered;
 
@@ -37,10 +38,21 @@ class EmployeeModel {
       embeddingRegistered ||
       (faceEmbedding != null && faceEmbedding!.isNotEmpty);
 
+  bool get hasFaceImage {
+    final url = imageUrl.trim();
+    if (!(url.startsWith('http://') || url.startsWith('https://'))) {
+      return false;
+    }
+    // Empty blob path like ".../cjjwellers/.jpg" ignore
+    final name = url.split('/').last;
+    return name.isNotEmpty && name != '.jpg' && name != '.jpeg' && name != '.png';
+  }
+
   EmployeeModel({
     required this.id,
     required this.name,
     this.mobileNumber = '',
+    this.imageUrl = '',
     this.faceEmbedding,
     this.embeddingRegistered = false,
   });
@@ -52,6 +64,7 @@ class EmployeeModel {
       id: int.tryParse(json['employeeId']?.toString() ?? '') ?? 0,
       name: json['employeeName']?.toString() ?? '',
       mobileNumber: json['mobileNumber']?.toString() ?? '',
+      imageUrl: (json['imageUrl'] ?? json['imageurl'])?.toString() ?? '',
       faceEmbedding: parsed,
       embeddingRegistered: parsed != null || _hasEmbeddingValue(raw),
     );
@@ -61,6 +74,7 @@ class EmployeeModel {
     int? id,
     String? name,
     String? mobileNumber,
+    String? imageUrl,
     List<double>? faceEmbedding,
     bool? embeddingRegistered,
   }) {
@@ -68,6 +82,7 @@ class EmployeeModel {
       id: id ?? this.id,
       name: name ?? this.name,
       mobileNumber: mobileNumber ?? this.mobileNumber,
+      imageUrl: imageUrl ?? this.imageUrl,
       faceEmbedding: faceEmbedding ?? this.faceEmbedding,
       embeddingRegistered:
           embeddingRegistered ?? this.embeddingRegistered,
