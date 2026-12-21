@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart';
@@ -32,17 +33,27 @@ class FaceEnrollController extends GetxController {
   String bottomMessage = 'Follow the dots around the circle';
   List<double>? lastEmbedding;
 
-  /// 0=Top, 1=Right, 2=Bottom, 3=Left, 4=Center
-  int scanStep = 0;
-  static const int totalScanSteps = 5;
-  int get filledDots => scanStep.clamp(0, totalScanSteps);
+  // Ring scan (same idea as Sixtifi Lens): the head pose (yaw/pitch) is turned
+  // into an angle, the angle into a sector, and the sectors light up as the
+  // user circles their head. No fixed order, any direction works.
+  static const int sectorCount = 12;
+  static const int totalScanSteps = sectorCount; // kept for the view
+  final List<bool> filledSectors = List<bool>.filled(sectorCount, false);
+  int lastSector = -1;
+  int _phase = 0; // 0 front, 1 ring, 2 straight again
+  int _frontFrames = 0;
+  int get filledDots => filledSectors.where((e) => e).length;
+  int get scanStep => lastSector < 0 ? 0 : lastSector;
+
+  static const double _sectorMinAngle = 3.5; // degrees from centre to count
+  static const int _maxJump = 4; // fill sectors in between up to this gap
 
   final _embedService = FaceEmbeddingService();
   late final FaceDetector _liveDetector = FaceDetector(
     options: FaceDetectorOptions(
       enableLandmarks: false,
       enableClassification: false,
-      performanceMode: FaceDetectorMode.accurate,
+      performanceMode: FaceDetectorMode.fast,
       minFaceSize: 0.1,
     ),
   );
@@ -51,14 +62,18 @@ class FaceEnrollController extends GetxController {
   bool _streamBusy = false;
   bool _streaming = false;
   int _stepFrames = 0;
-  static const int _stepFramesNeeded = 5;
 
   void _resetScanGuide() {
-    scanStep = 0;
+    for (var i = 0; i < sectorCount; i++) {
+      filledSectors[i] = false;
+    }
+    lastSector = -1;
+    _phase = 0;
+    _frontFrames = 0;
     _stepFrames = 0;
     scanCompleted = false;
-    statusText = 'Look up';
-    bottomMessage = 'Follow the dots around the circle';
+    statusText = 'Look straight';
+    bottomMessage = 'Keep your face in the circle';
   }
 
   @override
@@ -250,31 +265,19 @@ class FaceEnrollController extends GetxController {
 
       final changed = statusText != guide.tip ||
           bottomMessage != guide.detail ||
-          scanStep != guide.step;
+          guide.sectorChanged;
       statusText = guide.tip;
       bottomMessage = guide.detail;
       if (changed) update();
 
-      if (guide.stepReady) {
-        _stepFrames++;
-        if (_stepFrames >= _stepFramesNeeded) {
-          _stepFrames = 0;
-          if (scanStep < totalScanSteps - 1) {
-            scanStep++;
-            statusText = _stepTip(scanStep);
-            bottomMessage = _stepDetail(scanStep);
-            update();
-          } else {
-            scanStep = totalScanSteps;
-            scanCompleted = true;
-            statusText = 'Scan complete';
-            bottomMessage = 'Face scan completed. Capturing photo…';
-            update();
-            await _autoCapture();
-          }
-        }
-      } else {
-        _stepFrames = 0;
+      if (guide.done && !scanCompleted) {
+        scanCompleted = true;
+        statusText = isVerifyMode ? 'Scanning…' : 'Scan complete';
+        bottomMessage = isVerifyMode
+            ? 'Matching your face…'
+            : 'Face scan completed. Capturing photo…';
+        update();
+        await _autoCapture();
       }
     } catch (e) {
       debugPrint('live detect: $e');
@@ -283,34 +286,39 @@ class FaceEnrollController extends GetxController {
     }
   }
 
-  String _stepTip(int step) {
-    switch (step) {
-      case 0:
-        return 'Look up';
-      case 1:
-        return 'Look right';
-      case 2:
-        return 'Look down';
-      case 3:
-        return 'Look left';
-      default:
-        return 'Look straight';
-    }
+  /// Head pose to ring angle (same mapping as Sixtifi Lens).
+  static double _poseAngle(double yaw, double pitch) {
+    var a = math.atan2(-pitch, -yaw) * 180 / math.pi;
+    if (a < 0) a += 360;
+    return a;
   }
 
-  String _stepDetail(int step) {
-    switch (step) {
-      case 0:
-        return 'Slowly tilt your face upward';
-      case 1:
-        return 'Turn your face to the right';
-      case 2:
-        return 'Slowly tilt your face downward';
-      case 3:
-        return 'Turn your face to the left';
-      default:
-        return 'Keep your face in the center and hold still';
+  int _sectorFor(double yaw, double pitch) {
+    final s = (_poseAngle(yaw, pitch) / (360 / sectorCount)).floor();
+    return s.clamp(0, sectorCount - 1);
+  }
+
+  /// Sectors passed between two poses (a fast sweep must not skip dots).
+  List<int> _sectorsAlongPath(int from, int to) {
+    final list = <int>[];
+    if (from < 0 || from == to) {
+      if (!filledSectors[to]) list.add(to);
+      return list;
     }
+    final cw = (to - from + sectorCount) % sectorCount;
+    final ccw = (from - to + sectorCount) % sectorCount;
+    final dist = math.min(cw, ccw);
+    final step = cw <= ccw ? 1 : -1;
+    if (dist > _maxJump) {
+      if (!filledSectors[to]) list.add(to);
+      return list;
+    }
+    var sec = from;
+    for (var i = 0; i < dist; i++) {
+      sec = (sec + step + sectorCount) % sectorCount;
+      if (!filledSectors[sec]) list.add(sec);
+    }
+    return list;
   }
 
   _FaceGuideResult _guideFromFaces(
@@ -318,7 +326,7 @@ class FaceEnrollController extends GetxController {
     CameraImage image,
     InputImageRotation rotation,
   ) {
-    final step = scanStep.clamp(0, totalScanSteps - 1);
+    const step = 0;
     if (faces.isEmpty) {
       return _FaceGuideResult(
         tip: 'Position your face',
@@ -340,8 +348,9 @@ class FaceEnrollController extends GetxController {
     final imgW = size.width <= 0 ? 1.0 : size.width;
     final imgH = size.height <= 0 ? 1.0 : size.height;
     final faceArea = (box.width * box.height) / (imgW * imgH);
+    final turning = _phase == 1;
 
-    if (faceArea < 0.08) {
+    if (faceArea < (turning ? 0.05 : 0.08)) {
       return _FaceGuideResult(
         tip: 'Move closer',
         detail: 'Bring your face closer to the camera',
@@ -358,7 +367,8 @@ class FaceEnrollController extends GetxController {
 
     final cx = box.center.dx / imgW;
     final cy = box.center.dy / imgH;
-    if (cx < 0.16 || cx > 0.84 || cy < 0.14 || cy > 0.86) {
+    final lo = turning ? 0.08 : 0.16;
+    if (cx < lo || cx > 1 - lo || cy < lo || cy > 1 - lo) {
       return _FaceGuideResult(
         tip: 'Center your face',
         detail: 'Keep your face inside the round frame',
@@ -366,51 +376,96 @@ class FaceEnrollController extends GetxController {
       );
     }
 
-    var yaw = face.headEulerAngleY ?? 0;
-    var pitch = face.headEulerAngleX ?? 0;
-    // Front camera often mirrors yaw/pitch signs
-    if (cameraController?.description.lensDirection ==
-        CameraLensDirection.front) {
-      yaw = -yaw;
-      pitch = -pitch;
-    }
-    final ready = _isStepPoseReady(step, yaw: yaw, pitch: pitch);
-    if (!ready) {
+    final yaw = face.headEulerAngleY ?? 0;
+    final pitch = face.headEulerAngleX ?? 0;
+
+    if (_phase == 0) {
+      // 1) look straight for a moment
+      if (yaw.abs() <= 12 && pitch.abs() <= 12) {
+        _frontFrames++;
+        if (isVerifyMode && _frontFrames >= 3) {
+          // Verify needs only a straight, steady face: no ring, match straight away.
+          return _FaceGuideResult(
+            tip: 'Hold still…',
+            detail: 'Matching your face',
+            step: step,
+            done: true,
+          );
+        }
+        if (!isVerifyMode && _frontFrames >= 3) {
+          _phase = 1;
+          return _FaceGuideResult(
+            tip: 'Turn slowly',
+            detail: 'Slowly move your head in a circle to light all the dots',
+            step: step,
+            sectorChanged: true,
+          );
+        }
+      } else {
+        _frontFrames = 0;
+      }
       return _FaceGuideResult(
-        tip: _stepTip(step),
-        detail: _stepDetail(step),
+        tip: 'Look straight',
+        detail: 'Keep your face in the circle',
         step: step,
       );
     }
 
-    return _FaceGuideResult(
-      tip: step == totalScanSteps - 1 ? 'Hold still…' : _stepTip(step),
-      detail: step == totalScanSteps - 1
-          ? 'Perfect. Hold still to complete scan'
-          : 'Good. Hold this pose…',
-      step: step,
-      stepReady: true,
-    );
-  }
-
-  bool _isStepPoseReady(
-    int step, {
-    required double yaw,
-    required double pitch,
-  }) {
-    // Front camera: yaw/pitch signs can flip by device; use clear thresholds.
-    switch (step) {
-      case 0: // Top / look up
-        return pitch <= -10;
-      case 1: // Right
-        return yaw >= 12;
-      case 2: // Bottom / look down
-        return pitch >= 10;
-      case 3: // Left
-        return yaw <= -12;
-      default: // Center / straight
-        return yaw.abs() <= 12 && pitch.abs() <= 12;
+    if (_phase == 1) {
+      // 2) circle the head, sectors fill along the way
+      final mag = math.sqrt(yaw * yaw + pitch * pitch);
+      if (mag < _sectorMinAngle) {
+        return _FaceGuideResult(
+          tip: 'Turn slowly',
+          detail: 'Slowly move your head in a circle to light all the dots',
+          step: step,
+        );
+      }
+      final sector = _sectorFor(yaw, pitch);
+      final path = _sectorsAlongPath(lastSector, sector);
+      lastSector = sector;
+      var changed = false;
+      for (final sec in path) {
+        filledSectors[sec] = true;
+        changed = true;
+      }
+      if (filledDots >= sectorCount) {
+        _phase = 2;
+        _stepFrames = 0;
+        return _FaceGuideResult(
+          tip: 'Look straight',
+          detail: 'Great. Look straight and hold still',
+          step: step,
+          sectorChanged: true,
+        );
+      }
+      return _FaceGuideResult(
+        tip: 'Keep turning',
+        detail: '${sectorCount - filledDots} dots left',
+        step: step,
+        sectorChanged: changed,
+      );
     }
+
+    // 3) back to centre, hold still, then capture
+    if (yaw.abs() <= 10 && pitch.abs() <= 10) {
+      _stepFrames++;
+      if (_stepFrames >= 4) {
+        return _FaceGuideResult(
+          tip: 'Hold still…',
+          detail: 'Perfect. Hold still to complete scan',
+          step: step,
+          done: true,
+        );
+      }
+    } else {
+      _stepFrames = 0;
+    }
+    return _FaceGuideResult(
+      tip: 'Look straight',
+      detail: 'Great. Look straight and hold still',
+      step: step,
+    );
   }
 
   Future<void> _autoCapture() async {
@@ -719,13 +774,15 @@ class _FaceGuideResult {
   final String tip;
   final String detail;
   final int step;
-  final bool stepReady;
+  final bool sectorChanged;
+  final bool done;
 
   const _FaceGuideResult({
     required this.tip,
     required this.detail,
     required this.step,
-    this.stepReady = false,
+    this.sectorChanged = false,
+    this.done = false,
   });
 }
 

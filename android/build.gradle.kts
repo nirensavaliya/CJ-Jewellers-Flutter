@@ -18,6 +18,10 @@ subprojects {
 
 subprojects {
     afterEvaluate {
+        // camera_android_camerax needs this on its compile classpath (else javac fails on CameraX jars)
+        if (project.name == "camera_android_camerax") {
+            project.dependencies.add("implementation", "androidx.concurrent:concurrent-futures:1.1.0")
+        }
         extensions.findByType(com.android.build.gradle.BaseExtension::class.java)?.apply {
             compileOptions {
                 sourceCompatibility = JavaVersion.VERSION_17

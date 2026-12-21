@@ -87,7 +87,9 @@ class FaceEnrollView extends GetView<FaceEnrollController> {
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        'Move face: Top → Right → Bottom → Left → Center',
+                        c.isVerifyMode
+                            ? 'Look straight at the camera and hold still'
+                            : 'Look straight, then slowly circle your head to light all the dots',
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: 13,
@@ -114,15 +116,9 @@ class FaceEnrollView extends GetView<FaceEnrollController> {
                                   children: [
                                     _ScanDotsRing(
                                       size: side,
-                                      filledCount: c.filledDots,
-                                      activeIndex: c.scanCompleted
-                                          ? -1
-                                          : c.scanStep.clamp(
-                                              0,
-                                              FaceEnrollController
-                                                      .totalScanSteps -
-                                                  1,
-                                            ),
+                                      filled: c.filledSectors,
+                                      activeIndex:
+                                          c.scanCompleted ? -1 : c.lastSector,
                                       completed: c.scanCompleted,
                                     ),
                                     Container(
@@ -251,68 +247,58 @@ class FaceEnrollView extends GetView<FaceEnrollController> {
 class _ScanDotsRing extends StatelessWidget {
   const _ScanDotsRing({
     required this.size,
-    required this.filledCount,
+    required this.filled,
     required this.activeIndex,
     required this.completed,
   });
 
   final double size;
-  final int filledCount;
+  final List<bool> filled;
   final int activeIndex;
   final bool completed;
-
-  // Top → Right → Bottom → Left → Center (near top-right)
-  static const _angles = <double>[
-    -math.pi / 2,
-    0,
-    math.pi / 2,
-    math.pi,
-    -math.pi / 4,
-  ];
 
   @override
   Widget build(BuildContext context) {
     final radius = size * 0.46;
     final center = Offset(size / 2, size / 2);
+    final n = filled.length;
 
     return SizedBox(
       width: size,
       height: size,
       child: Stack(
-        children: List.generate(FaceEnrollController.totalScanSteps, (i) {
-          final angle = _angles[i];
+        children: List.generate(n, (i) {
+          // Sector i covers [i, i+1) * 360/n degrees (math angle, y up), the
+          // same mapping the controller uses for the head pose.
+          final angle = (i + 0.5) * 2 * math.pi / n;
           final dx = math.cos(angle) * radius;
-          final dy = math.sin(angle) * radius;
-          final filled = completed || i < filledCount;
+          final dy = -math.sin(angle) * radius;
+          final isFilled = completed || filled[i];
           final active = !completed && i == activeIndex;
-          const dotSize = 12.0;
+          const dotSize = 11.0;
+          final d = active ? dotSize + 4 : dotSize;
+          const green = Color(0xFF2E9E5B);
 
           return Positioned(
-            left: center.dx + dx - (dotSize / 2) - (active ? 2 : 0),
-            top: center.dy + dy - (dotSize / 2) - (active ? 2 : 0),
+            left: center.dx + dx - d / 2,
+            top: center.dy + dy - d / 2,
             child: AnimatedContainer(
-              duration: const Duration(milliseconds: 220),
-              width: active ? dotSize + 4 : dotSize,
-              height: active ? dotSize + 4 : dotSize,
+              duration: const Duration(milliseconds: 160),
+              width: d,
+              height: d,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: filled || active
-                    ? (completed
-                        ? const Color(0xFF2E9E5B)
-                        : AppColor.gold)
+                color: isFilled
+                    ? (completed ? green : AppColor.gold)
                     : Colors.white.withOpacity(0.22),
                 border: Border.all(
-                  color: active
-                      ? Colors.white
-                      : Colors.white.withOpacity(0.35),
+                  color: active ? Colors.white : Colors.white.withOpacity(0.35),
                   width: active ? 2 : 1,
                 ),
-                boxShadow: active || filled
+                boxShadow: isFilled
                     ? [
                         BoxShadow(
-                          color: (completed
-                                  ? const Color(0xFF2E9E5B)
-                                  : AppColor.gold)
+                          color: (completed ? green : AppColor.gold)
                               .withOpacity(0.45),
                           blurRadius: 8,
                         ),
