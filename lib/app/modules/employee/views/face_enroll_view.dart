@@ -114,13 +114,20 @@ class FaceEnrollView extends GetView<FaceEnrollController> {
                                 child: Stack(
                                   alignment: Alignment.center,
                                   children: [
-                                    _ScanDotsRing(
+                                    FaceScanRing(
                                       size: side,
                                       filled: c.filledSectors,
-                                      activeIndex:
-                                          c.scanCompleted ? -1 : c.lastSector,
+                                      activeIndex: c.scanCompleted ? -1 : c.lastSector,
                                       completed: c.scanCompleted,
+                                      faceInCircle: c.faceInCircle,
                                     ),
+                                    // _ScanDotsRing(
+                                    //   size: side,
+                                    //   filled: c.filledSectors,
+                                    //   activeIndex:
+                                    //       c.scanCompleted ? -1 : c.lastSector,
+                                    //   completed: c.scanCompleted,
+                                    // ),
                                     Container(
                                       width: side * 0.78,
                                       height: side * 0.78,
@@ -165,6 +172,10 @@ class FaceEnrollView extends GetView<FaceEnrollController> {
                         ),
                       ),
                       const SizedBox(height: 14),
+                      if (!c.isVerifyMode) ...[
+                        FaceDirectionProgress(filled: c.filledSectors),
+                        const SizedBox(height: 14),
+                      ],
                       Text(
                         c.statusText,
                         textAlign: TextAlign.center,
@@ -240,6 +251,184 @@ class FaceEnrollView extends GetView<FaceEnrollController> {
           ),
         );
       },
+    );
+  }
+}
+
+
+class FaceScanRing extends StatelessWidget {
+  const FaceScanRing({
+    super.key,
+    required this.size,
+    required this.filled,
+    required this.activeIndex,
+    required this.completed,
+    required this.faceInCircle,
+  });
+
+  final double size;
+  final List<bool> filled;
+  final int activeIndex;
+  final bool completed;
+  final bool faceInCircle;
+
+  @override
+  Widget build(BuildContext context) {
+    // 0 = orange (no face), 1 = normal. Gives a smooth colour change.
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(end: faceInCircle || completed ? 1 : 0),
+      duration: const Duration(milliseconds: 250),
+      builder: (context, t, _) => CustomPaint(
+        size: Size.square(size),
+        painter: _ScanLinesPainter(
+          filled: filled,
+          activeIndex: faceInCircle ? activeIndex : -1,
+          completed: completed,
+          insideAmount: t,
+        ),
+      ),
+    );
+  }
+}
+
+class _ScanLinesPainter extends CustomPainter {
+  _ScanLinesPainter({
+    required this.filled,
+    required this.activeIndex,
+    required this.completed,
+    required this.insideAmount,
+  });
+
+  final List<bool> filled;
+  final int activeIndex;
+  final bool completed;
+  final double insideAmount;
+
+  static const int _lineCount = 100;
+  static const Color _green = Color(0xFF22C58B);
+  static const Color _orange = Color(0xFFFF8A1F);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = size.center(Offset.zero);
+    final side = size.width;
+    final sectors = filled.length;
+
+    final paint = Paint()
+      ..strokeWidth = 2.2
+      ..strokeCap = StrokeCap.round;
+
+    for (var i = 0; i < _lineCount; i++) {
+      final fraction = (i + 0.5) / _lineCount;
+      final angle = fraction * 2 * math.pi;
+      // Same mapping as the controller: math angle, y up.
+      final direction = Offset(math.cos(angle), -math.sin(angle));
+
+      final sector = sectors == 0 ? -1 : (fraction * sectors).floor();
+      final isFilled = completed || (sector >= 0 && filled[sector]);
+      final isActive = !completed && sector == activeIndex;
+
+      final insideColor = isFilled
+          ? _green
+          : Colors.white.withOpacity(isActive ? 0.85 : 0.30);
+      paint.color = Color.lerp(_orange, insideColor, insideAmount)!;
+
+      final inner = side * 0.415;
+      final outer = side * (isFilled || isActive ? 0.495 : 0.475);
+
+      canvas.drawLine(
+        center + direction * inner,
+        center + direction * outer,
+        paint,
+      );
+    }
+  }
+
+  // The controller changes the same list in place, so always repaint.
+  @override
+  bool shouldRepaint(_ScanLinesPainter oldDelegate) => true;
+}
+
+class FaceDirectionProgress extends StatelessWidget {
+  const FaceDirectionProgress({super.key, required this.filled});
+
+  final List<bool> filled;
+
+  // Sector index -> weight. Diagonal sectors are shared by two directions.
+  static const Map<String, Map<int, double>> _directions = {
+    'Left': {4: 0.5, 5: 1, 6: 1, 7: 0.5},
+    'Right': {10: 0.5, 11: 1, 0: 1, 1: 0.5},
+    'Top': {1: 0.5, 2: 1, 3: 1, 4: 0.5},
+    'Bottom': {7: 0.5, 8: 1, 9: 1, 10: 0.5},
+  };
+
+  double _progress(Map<int, double> weights) {
+    var done = 0.0;
+    weights.forEach((sector, weight) {
+      if (filled[sector]) done += weight;
+    });
+    return done / 3; // weights of each direction add up to 3
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        for (final entry in _directions.entries)
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 5),
+              child: _Bar(label: entry.key, value: _progress(entry.value)),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _Bar extends StatelessWidget {
+  const _Bar({required this.label, required this.value});
+
+  final String label;
+  final double value;
+
+  @override
+  Widget build(BuildContext context) {
+    const green = Color(0xFF22C58B);
+
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(end: value),
+      duration: const Duration(milliseconds: 250),
+      builder: (context, v, _) => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              color: value >= 1 ? green : Colors.white.withOpacity(0.75),
+            ),
+          ),
+          const SizedBox(height: 6),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(
+              value: v,
+              minHeight: 6,
+              color: green,
+              backgroundColor: Colors.white.withOpacity(0.15),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '${(v * 100).round()}%',
+            style: TextStyle(
+              fontSize: 11,
+              color: Colors.white.withOpacity(0.6),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

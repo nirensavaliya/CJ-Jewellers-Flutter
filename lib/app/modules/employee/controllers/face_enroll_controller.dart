@@ -29,6 +29,7 @@ class FaceEnrollController extends GetxController {
   bool isProcessing = false;
   bool torchOn = false;
   bool scanCompleted = false;
+  bool faceInCircle = false; // false = orange ring
   String statusText = 'Look up';
   String bottomMessage = 'Follow the dots around the circle';
   List<double>? lastEmbedding;
@@ -72,6 +73,7 @@ class FaceEnrollController extends GetxController {
     _frontFrames = 0;
     _stepFrames = 0;
     scanCompleted = false;
+    faceInCircle = false;
     statusText = 'Look straight';
     bottomMessage = 'Keep your face in the circle';
   }
@@ -131,7 +133,7 @@ class FaceEnrollController extends GetxController {
       }
 
       _cameraIndex = _cameras.indexWhere(
-        (c) => c.lensDirection == CameraLensDirection.front,
+            (c) => c.lensDirection == CameraLensDirection.front,
       );
       if (_cameraIndex < 0) _cameraIndex = 0;
 
@@ -257,6 +259,7 @@ class FaceEnrollController extends GetxController {
         cam,
         cam.description.sensorOrientation,
       );
+      final wasInside = faceInCircle;
       final guide = _guideFromFaces(
         faces,
         image,
@@ -265,7 +268,8 @@ class FaceEnrollController extends GetxController {
 
       final changed = statusText != guide.tip ||
           bottomMessage != guide.detail ||
-          guide.sectorChanged;
+          guide.sectorChanged ||
+          wasInside != faceInCircle;
       statusText = guide.tip;
       bottomMessage = guide.detail;
       if (changed) update();
@@ -322,11 +326,12 @@ class FaceEnrollController extends GetxController {
   }
 
   _FaceGuideResult _guideFromFaces(
-    List<Face> faces,
-    CameraImage image,
-    InputImageRotation rotation,
-  ) {
+      List<Face> faces,
+      CameraImage image,
+      InputImageRotation rotation,
+      ) {
     const step = 0;
+    faceInCircle = false; // becomes true only after all checks pass
     if (faces.isEmpty) {
       return _FaceGuideResult(
         tip: 'Position your face',
@@ -365,16 +370,19 @@ class FaceEnrollController extends GetxController {
       );
     }
 
-    final cx = box.center.dx / imgW;
-    final cy = box.center.dy / imgH;
-    final lo = turning ? 0.08 : 0.16;
-    if (cx < lo || cx > 1 - lo || cy < lo || cy > 1 - lo) {
+    // The preview circle shows the centre square of the image, so compare the
+    // face centre's distance from the image centre with the shorter side.
+    final dx = box.center.dx - imgW / 2;
+    final dy = box.center.dy - imgH / 2;
+    final maxOffset = math.min(imgW, imgH) * (turning ? 0.28 : 0.20);
+    if (math.sqrt(dx * dx + dy * dy) > maxOffset) {
       return _FaceGuideResult(
         tip: 'Center your face',
         detail: 'Keep your face inside the round frame',
         step: step,
       );
     }
+    faceInCircle = true;
 
     final yaw = face.headEulerAngleY ?? 0;
     final pitch = face.headEulerAngleX ?? 0;
@@ -545,7 +553,7 @@ class FaceEnrollController extends GetxController {
       lastEmbedding = result.embedding;
       debugPrint(
         'faceEmbedding employeeId=$employeeId '
-        'len=${result.embedding.length} verify=$isVerifyMode',
+            'len=${result.embedding.length} verify=$isVerifyMode',
       );
 
       if (isVerifyMode) {
@@ -568,7 +576,7 @@ class FaceEnrollController extends GetxController {
 
         statusText = 'Scan completed';
         bottomMessage =
-            'Face matched successfully: ${matched.employeeName}';
+        'Face matched successfully: ${matched.employeeName}';
         AppToast.success('Face matched: ${matched.employeeName}');
         isProcessing = false;
         update();
@@ -675,7 +683,7 @@ class FaceEnrollController extends GetxController {
       );
       debugPrint(
         'faceMatch ok=${match.ok} employeeId=${match.employeeId} '
-        'name=${match.employeeName} sim=${match.similarity.toStringAsFixed(3)}',
+            'name=${match.employeeName} sim=${match.similarity.toStringAsFixed(3)}',
       );
       return match;
     } catch (e) {
@@ -685,9 +693,9 @@ class FaceEnrollController extends GetxController {
   }
 
   Future<_RegisterFaceResult> _registerEmployeeFace(
-    List<double> embedding, {
-    required String imagePath,
-  }) async {
+      List<double> embedding, {
+        required String imagePath,
+      }) async {
     if (employeeId <= 0) {
       return _RegisterFaceResult.fail('Invalid employee');
     }

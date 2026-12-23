@@ -59,13 +59,13 @@ class FaceEmbeddingService {
       await init();
     } catch (e) {
       debugPrint('Face model init failed: $e');
-      return FaceEmbedResult.failure('Face model load nahi hua. Try again.');
+      return FaceEmbedResult.failure('Face model failed to load. Please try again.');
     }
 
     final bytes = await imageFile.readAsBytes();
     var decoded = img.decodeImage(bytes);
     if (decoded == null) {
-      return FaceEmbedResult.failure('Photo read nahi hui. Try again.');
+      return FaceEmbedResult.failure('Unable to read the photo. Please try again.');
     }
     decoded = img.bakeOrientation(decoded);
 
@@ -106,7 +106,7 @@ class FaceEmbeddingService {
     final pts = _landmarks(face);
     if (pts == null) {
       return FaceEmbedResult.failure(
-        'Face landmarks clear nahi mile. Look straight and try again.',
+        'Clear face landmarks could not be detected. Please look straight and try again.',
       );
     }
 
@@ -115,7 +115,7 @@ class FaceEmbeddingService {
 
     if (embedding.length != embeddingSize) {
       return FaceEmbedResult.failure(
-        'Embedding ${embedding.length} values ki hai, 512 chahiye.',
+        'Embedding contains ${embedding.length} values, but 512 values are required.',
       );
     }
 

@@ -37,6 +37,10 @@ android {
             // R8 broke the face scan (ML Kit / camera) in release, so shrinking is off.
             isMinifyEnabled = false
             isShrinkResources = false
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
         }
     }
 }
