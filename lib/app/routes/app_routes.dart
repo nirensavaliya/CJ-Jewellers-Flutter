@@ -16,6 +16,7 @@ abstract class Routes {
   static const JOB_WORK_VERIFY = _Paths.JOB_WORK_VERIFY;
   static const EMPLOYEE_LIST = _Paths.EMPLOYEE_LIST;
   static const FACE_ENROLL = _Paths.FACE_ENROLL;
+  static const PENDING_PURCHASE_RECEVIED_VERIFY = _Paths.PENDING_PURCHASE_RECEVIED_VERIFY;
 
 }
 
@@ -35,5 +36,6 @@ abstract class _Paths {
   static const JOB_WORK_VERIFY = '/job-work-verify';
   static const EMPLOYEE_LIST = '/employee-list';
   static const FACE_ENROLL = '/face-enroll';
+  static const PENDING_PURCHASE_RECEVIED_VERIFY = '/pending-purchase-received-verify';
 
 }

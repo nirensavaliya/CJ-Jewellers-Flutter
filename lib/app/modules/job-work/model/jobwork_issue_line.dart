@@ -5,6 +5,7 @@ import 'package:cj_jewellers/app/modules/job-work/model/jobwork_category_model.d
 /// Admin Issue form — ek category line (multi-select detail).
 class JobWorkIssueLine {
   int issueDetId;
+  int purchaseDetailId;
   JobworkCategoryData category;
 
   final TextEditingController numberController;
@@ -30,6 +31,7 @@ class JobWorkIssueLine {
   JobWorkIssueLine({
     required this.category,
     this.issueDetId = 0,
+    this.purchaseDetailId = 0,
     String number = '',
     String pcs = '',
     String rate = '',

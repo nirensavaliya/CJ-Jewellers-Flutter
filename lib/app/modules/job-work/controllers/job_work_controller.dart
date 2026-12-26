@@ -14,6 +14,7 @@ import 'package:cj_jewellers/app/modules/bottom_bar/model/get_item_list.dart';
 import 'package:cj_jewellers/app/modules/job-work/model/job_work_model.dart';
 import 'package:cj_jewellers/app/modules/job-work/model/jobwork_category_model.dart';
 import 'package:cj_jewellers/app/modules/job-work/model/jobwork_issue_line.dart';
+import 'package:cj_jewellers/app/modules/job-work/model/purchase_received_jobwork_model.dart';
 import 'package:cj_jewellers/app/modules/job-work/model/jobwork_issue_list_model.dart';
 import 'package:cj_jewellers/app/modules/job-work/model/jobworker_list_model.dart';
 import 'package:cj_jewellers/app/modules/quotation/model/new_serial_model.dart';
@@ -35,7 +36,8 @@ class JobWorkController extends GetxController {
   }
 
   final List<JobworkerData> jobworkers = [];
-  final List<JobworkCategoryData> categories = [];
+  // final List<JobworkCategoryData> categories = [];
+  final List<PurchaseReceivedJobworkData> purchaseItems = [];
   JobworkerData? selectedJobworker;
   /// Multi category lines for SaveJobworkIssue
   final List<JobWorkIssueLine> issueLines = [];
@@ -128,8 +130,10 @@ class JobWorkController extends GetxController {
         (line) => line.isBox || line.isPanni || line.isCard,
       );
 
-  Set<int> get selectedCategoryIds =>
-      issueLines.map((e) => e.category.jobworkCategoryId).toSet();
+  Set<int> get selectedPurchaseDetailIds => issueLines
+      .map((e) => e.purchaseDetailId)
+      .where((id) => id > 0)
+      .toSet();
 
   String _fmtNum(num value) {
     if (value == value.roundToDouble()) return value.round().toString();
@@ -263,7 +267,8 @@ class JobWorkController extends GetxController {
 
     nextSerialNoApi();
     loadJobworkerListApi();
-    loadJobworkCategoryListApi();
+    // loadJobworkCategoryListApi();
+    loadPurchaseReceivedForJobworkListApi();
   }
 
   void openAddForm() {
@@ -288,11 +293,23 @@ class JobWorkController extends GetxController {
   }
 
 
-  /// Multi category sync — selected ids ke hisaab se issue lines
+  JobWorkIssueLine _lineFromPurchase(PurchaseReceivedJobworkData item) {
+    return JobWorkIssueLine(
+      category: JobworkCategoryData(
+        jobworkCategoryId: item.jobworkCategoryId,
+        jobworkCategoryName: item.jobworkCategory,
+      ),
+      purchaseDetailId: item.purchaseDetailId,
+      pcs: _fmtNum(item.qty),
+      imageUrl: item.hasImage ? item.imageUrl : '',
+    );
+  }
+
+  /// Multi purchase item sync — selected purchaseDetailId ke hisaab se issue lines
   void setSelectedCategories(Set<int> selectedIds) {
     final keep = <JobWorkIssueLine>[];
     for (final line in issueLines) {
-      if (selectedIds.contains(line.category.jobworkCategoryId)) {
+      if (selectedIds.contains(line.purchaseDetailId)) {
         keep.add(line);
       } else {
         line.dispose();
@@ -303,30 +320,30 @@ class JobWorkController extends GetxController {
       ..addAll(keep);
 
     for (final id in selectedIds) {
-      final exists =
-      issueLines.any((l) => l.category.jobworkCategoryId == id);
+      final exists = issueLines.any((l) => l.purchaseDetailId == id);
       if (exists) continue;
       final match =
-      categories.where((c) => c.jobworkCategoryId == id).toList();
+          purchaseItems.where((c) => c.purchaseDetailId == id).toList();
       if (match.isEmpty) continue;
-      issueLines.add(JobWorkIssueLine(category: match.first));
+      issueLines.add(_lineFromPurchase(match.first));
     }
 
     issueLines.sort(
-          (a, b) =>
-          a.category.jobworkCategoryName.compareTo(b.category.jobworkCategoryName),
+      (a, b) => a.category.jobworkCategoryName
+          .compareTo(b.category.jobworkCategoryName),
     );
     update();
   }
 
-  /// Add Item — selected categories append, same category dobara bhi add ho sakti hai.
+  /// Add Item — selected purchase items append, same purchase line dobara nahi.
   void addIssueLines(Set<int> selectedIds) {
     if (selectedIds.isEmpty) return;
     for (final id in selectedIds) {
+      if (issueLines.any((l) => l.purchaseDetailId == id)) continue;
       final match =
-          categories.where((c) => c.jobworkCategoryId == id).toList();
+          purchaseItems.where((c) => c.purchaseDetailId == id).toList();
       if (match.isEmpty) continue;
-      issueLines.add(JobWorkIssueLine(category: match.first));
+      issueLines.add(_lineFromPurchase(match.first));
     }
     update();
   }
@@ -406,7 +423,8 @@ class JobWorkController extends GetxController {
 
     await Future.wait([
       loadJobworkerListApi(),
-      loadJobworkCategoryListApi(),
+      // loadJobworkCategoryListApi(),
+      loadPurchaseReceivedForJobworkListApi(),
     ]);
 
     final loaded = await loadIssueDataApi(job.jobworkIssueId);
@@ -474,28 +492,17 @@ class JobWorkController extends GetxController {
 
     _clearIssueLines();
     for (final line in detail.issueDetail) {
-      JobworkCategoryData cat;
-      final catMatch = categories
-          .where((c) => c.jobworkCategoryId == line.jobworkCategoryId)
-          .toList();
-      if (catMatch.isNotEmpty) {
-        cat = catMatch.first;
-      } else {
-        cat = JobworkCategoryData(
-          jobworkCategoryId: line.jobworkCategoryId,
-          jobworkCategoryName: line.jobworkCategory,
-        );
-        if (line.jobworkCategoryId > 0 &&
-            !categories.any((c) => c.jobworkCategoryId == cat.jobworkCategoryId)) {
-          categories.add(cat);
-        }
-      }
+      final cat = JobworkCategoryData(
+        jobworkCategoryId: line.jobworkCategoryId,
+        jobworkCategoryName: line.jobworkCategory,
+      );
 
       final img = line.imageBase64.trim();
       issueLines.add(
         JobWorkIssueLine(
           category: cat,
           issueDetId: line.jobworkIssueDetId,
+          purchaseDetailId: line.purchaseDetailId,
           number: _fmtNum(line.number),
           pcs: _fmtNum(line.pcs),
           rate: _fmtNum(line.rate),
@@ -700,10 +707,31 @@ class JobWorkController extends GetxController {
     } catch (_) {}
   }
 
-  Future<void> loadJobworkCategoryListApi() async {
+  // Future<void> loadJobworkCategoryListApi() async {
+  //   try {
+  //     final data = await GetAPIFunction().apiCall(
+  //       apiName: Constants.getJobworkCategoryList,
+  //       context: Get.context!,
+  //       params: FormData.fromMap({}),
+  //       isLoading: false,
+  //     );
+  //     final responseData = data is String ? jsonDecode(data) : data;
+  //     if (responseData is! Map<String, dynamic>) return;
+  //
+  //     final model = JobworkCategoryListModel.fromJson(responseData);
+  //     if (model.statusCode == 200) {
+  //       categories
+  //         ..clear()
+  //         ..addAll(model.data ?? []);
+  //       update();
+  //     }
+  //   } catch (_) {}
+  // }
+
+  Future<void> loadPurchaseReceivedForJobworkListApi() async {
     try {
       final data = await GetAPIFunction().apiCall(
-        apiName: Constants.getJobworkCategoryList,
+        apiName: Constants.purchaseReceivedForJobworkList,
         context: Get.context!,
         params: FormData.fromMap({}),
         isLoading: false,
@@ -711,9 +739,9 @@ class JobWorkController extends GetxController {
       final responseData = data is String ? jsonDecode(data) : data;
       if (responseData is! Map<String, dynamic>) return;
 
-      final model = JobworkCategoryListModel.fromJson(responseData);
+      final model = PurchaseReceivedJobworkListModel.fromJson(responseData);
       if (model.statusCode == 200) {
-        categories
+        purchaseItems
           ..clear()
           ..addAll(model.data ?? []);
         update();
@@ -916,6 +944,7 @@ class JobWorkController extends GetxController {
         'jobworkIssueDetId': isEditing ? line.issueDetId : 0,
         'jobworkCategoryId': line.category.jobworkCategoryId,
         'jobworkCategory': line.category.jobworkCategoryName,
+        'purchaseDetailId': line.purchaseDetailId,
         'number': line.number,
         'pcs': line.pcs,
         'rate': line.rate,
@@ -938,7 +967,6 @@ class JobWorkController extends GetxController {
     final isUpdate = isEditing && (editingJob?.jobworkIssueId ?? 0) > 0;
     var faceEmployeeId = 0;
 
-    // Create pe Return Verify jaisa face match, phir SaveJobworkIssue
     if (!isUpdate) {
       final faceResult = await Get.toNamed(
         Routes.FACE_ENROLL,

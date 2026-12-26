@@ -26,8 +26,10 @@ class Constants {
   static String jobWorkOrderType = 'Job Work';
 
   static String getJobworkerList = 'JwellersJobwork/GetJobworkerList';
-  static String getJobworkCategoryList =
-      'JwellersJobwork/GetJobworkCategoryList';
+  // static String getJobworkCategoryList =
+  //     'JwellersJobwork/GetJobworkCategoryList';
+  static String purchaseReceivedForJobworkList =
+      'JwellersJobwork/PurchaseReceivedForJobworkList';
   static String issueNextSerialNo = 'JwellersJobwork/IssueNextSerialNo';
   static String issueList = 'JwellersJobwork/IssueList';
   static String saveJobworkIssue = 'JwellersJobwork/SaveJobworkIssue';
@@ -54,6 +56,9 @@ class Constants {
       'User/GetEmployeeFaceBiometricList';
   static String registerEmployeeFace = 'User/RegisterEmployeeFace';
   static String deleteEmployeeFace = 'User/DeleteEmployeeFace';
+
+  static String pendingPurchaseReceivedVerificationList = 'JwellersJobwork/PendingPurchaseReceivedVerificationList';
+  static String savePurchaseReceivedVerify = 'JwellersJobwork/PurchaseReceivedVerify';
 
   static List<CustomerData> customerList = [];
   static List<GetGstData> gstList = [];

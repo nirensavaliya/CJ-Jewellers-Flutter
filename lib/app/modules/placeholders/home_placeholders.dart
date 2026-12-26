@@ -27,6 +27,9 @@ class AdminHomePlaceholder extends GetView<AdminHomeController> {
             surfaceTintColor: Colors.transparent,
             toolbarHeight: 64,
             leadingWidth: 56,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadiusGeometry.only(bottomLeft: Radius.elliptical(20, 30),bottomRight: Radius.elliptical(20, 30))
+            ),
             leading: const Padding(
               padding: EdgeInsets.only(left: 10, top: 8, bottom: 8),
               child: CjLogoHome(size: 40, showSparkles: false),
@@ -62,12 +65,25 @@ class AdminHomePlaceholder extends GetView<AdminHomeController> {
               //   ),
               // ),
               // const FingerprintAction(),
-              IconButton(
-                tooltip: 'Logout',
-                onPressed: _confirmLogout,
-                icon: const Icon(
-                  Icons.logout_rounded,
-                  color: AppColor.classicGoldLight,
+              Padding(
+                padding: const EdgeInsets.only(right: 12),
+                child: IconButton(
+                  tooltip: 'Logout',
+                  onPressed: _confirmLogout,
+                  style: IconButton.styleFrom(
+                    backgroundColor: AppColor.classicGoldLight.withOpacity(0.12),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      side: BorderSide(
+                        color: AppColor.classicGoldLight.withOpacity(0.35),
+                      ),
+                    ),
+                  ),
+                  icon: const Icon(
+                    Icons.logout_rounded,
+                    color: Colors.white,
+                    size: 21,
+                  ),
                 ),
               ),
               const SizedBox(width: 6),
@@ -87,7 +103,7 @@ class AdminHomePlaceholder extends GetView<AdminHomeController> {
                   ),
                   const SizedBox(height: 16),
                 ],
-                _JobworkersBanner(
+                AdminJobworkersBanner(
                   title: 'Jobworkers',
                   value: AdminHomeController.formatQty(c.stats.jobworkers),
                 ),
@@ -172,6 +188,18 @@ class AdminHomePlaceholder extends GetView<AdminHomeController> {
                 ),
                 const SizedBox(height: 12),
                 _JobWorkActionCard(
+                  title: 'Purchase Received Verification',
+                  subtitle: 'Verify pending received purchase items',
+                  icon: Icons.fact_check_rounded,
+                  onTap: () async {
+                    await Get.toNamed(Routes.PENDING_PURCHASE_RECEVIED_VERIFY);
+                    if (context.mounted) {
+                      c.loadDashboard(showLoader: false);
+                    }
+                  },
+                ),
+                const SizedBox(height: 12),
+                _JobWorkActionCard(
                   title: 'Employees',
                   subtitle: 'List & face enrollment',
                   icon: Icons.groups_rounded,
@@ -220,81 +248,6 @@ class _DashboardErrorBanner extends StatelessWidget {
           TextButton(
             onPressed: onRetry,
             child: const Text('Retry'),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _JobworkersBanner extends StatelessWidget {
-  const _JobworkersBanner({
-    required this.title,
-    required this.value,
-  });
-
-  final String title;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [AppColor.navy, AppColor.navyLight],
-        ),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColor.classicGold.withOpacity(0.35)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.12),
-            blurRadius: 14,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 52,
-            height: 52,
-            decoration: BoxDecoration(
-              color: AppColor.classicGoldLight.withOpacity(0.2),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: const Icon(
-              Icons.groups_rounded,
-              color: AppColor.classicGoldLight,
-              size: 28,
-            ),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: Colors.white.withOpacity(0.7),
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  value,
-                  style: TextStyle(
-                    fontFamily: FontFamily.bold,
-                    fontSize: 28,
-                    color: Colors.white,
-                  ),
-                ),
-              ],
-            ),
           ),
         ],
       ),
@@ -415,73 +368,80 @@ class _JobWorkActionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(20),
-        child: Container(
-          padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(
-            color: Colors.transparent,
-            // color: AppColor.navyLight.withOpacity(0.85),
-            borderRadius: BorderRadius.circular(15),
-            border: Border.all(color: AppColor.classicGold.withOpacity(0.38),width: 2),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 56,
-                height: 56,
-                decoration: BoxDecoration(
-                  color: AppColor.classicGoldLight,
-                  // gradient: AppColor.classicGoldGradient,
-                  borderRadius: BorderRadius.circular(16),
+    return Card(
+      elevation: 3,
+      color: Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(8)
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(20),
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: Colors.transparent,
+              // color: AppColor.navyLight.withOpacity(0.85),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: AppColor.classicGold.withOpacity(0.38),width: 2),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 50,
+                  height: 50,
+                  decoration: BoxDecoration(
+                    color: AppColor.classicGoldLight,
+                    // gradient: AppColor.classicGoldGradient,
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Icon(icon, color: AppColor.classicNavy, size: 28),
                 ),
-                child: Icon(icon, color: AppColor.classicNavy, size: 28),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: TextStyle(
-                        fontFamily: FontFamily.semiBold,
-                        fontSize: 16,
-                        color: Colors.black,
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: TextStyle(
+                          fontFamily: FontFamily.semiBold,
+                          fontSize: 14,
+                          color: Colors.black,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      subtitle,
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        color: Colors.black.withOpacity(0.60),
+                      const SizedBox(height: 4),
+                      Text(
+                        subtitle,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: Colors.black.withOpacity(0.60),
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-              ),
-              if (pendingCount > 0) ...[
-                const SizedBox(width: 8),
-                CircleAvatar(
-                  radius: 12,
-                  backgroundColor: AppColor.classicGold,
-                  child: Text(
-                    '$pendingCount',
-                    style: const TextStyle(fontSize: 11, color: AppColor.classicNavy),
+                    ],
                   ),
                 ),
+                if (pendingCount > 0) ...[
+                  const SizedBox(width: 8),
+                  CircleAvatar(
+                    radius: 12,
+                    backgroundColor: AppColor.classicGold,
+                    child: Text(
+                      '$pendingCount',
+                      style: const TextStyle(fontSize: 11, color: AppColor.classicNavy),
+                    ),
+                  ),
+                ],
+                const SizedBox(width: 5),
+                Icon(
+                  Icons.arrow_forward_ios_rounded,
+                  size: 16,
+                  color: Colors.black.withOpacity(0.4),
+                ),
               ],
-              const SizedBox(width: 8),
-              Icon(
-                Icons.arrow_forward_ios_rounded,
-                size: 16,
-                color: Colors.black.withOpacity(0.4),
-              ),
-            ],
+            ),
           ),
         ),
       ),
@@ -564,6 +524,7 @@ class _HomeAction {
   final VoidCallback onTap;
 }
 
+
 class _HomeScaffold extends StatelessWidget {
   const _HomeScaffold({
     required this.title,
@@ -582,161 +543,116 @@ class _HomeScaffold extends StatelessWidget {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
-        backgroundColor: AppColor.navy,
+        backgroundColor: AppColor.background,
         body: Column(
           children: [
             // ---------- Header ----------
             Container(
               width: double.infinity,
               padding: EdgeInsets.fromLTRB(
-                22,
-                media.padding.top + 18,
-                22,
-                34,
+                20,
+                media.padding.top + 16,
+                20,
+                24,
               ),
-              decoration:  BoxDecoration(
+              decoration: const BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
-                  colors: [AppColor.navy, AppColor.navyLight],
+                  colors: [AppColor.primary, AppColor.navyLight],
+                ),
+                borderRadius: BorderRadius.vertical(
+                  bottom: Radius.circular(24),
                 ),
               ),
-              child: Stack(
+              child: Row(
                 children: [
-                  Positioned(
-                    top: -60,
-                    right: -70,
-                    child: Container(
-                      width: 200,
-                      height: 200,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: RadialGradient(
-                          colors: [
-                            AppColor.gold.withOpacity(0.25),
-                            Colors.transparent,
-                          ],
+                  const CjLogoHome(size: 46, showSparkles: false),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '$title Home',
+                          style: const TextStyle(
+                            fontSize: 21,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white,
+                          ),
                         ),
-                      ),
+                        const SizedBox(height: 3),
+                        Text(
+                          subtitle,
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: Colors.white.withOpacity(0.7),
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
-                  Row(
-                    children: [
-                      const CjLogoHome(size: 46, showSparkles: false),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'CJ',
-                              style: TextStyle(
-                                fontSize: 11,
-                                letterSpacing: 3,
-                                fontWeight: FontWeight.w600,
-                                color: AppColor.gold,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              '$title Home',
-                              style: const TextStyle(
-                                fontSize: 24,
-                                fontWeight: FontWeight.w700,
-                                color: Colors.white,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              subtitle,
-                              style: TextStyle(
-                                fontSize: 13,
-                                color: Colors.white.withOpacity(0.65),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
                   ),
                 ],
               ),
             ),
 
-            // ---------- Body sheet ----------
+            // ---------- Body ----------
             Expanded(
-              child: Container(
-                width: double.infinity,
-                decoration: const BoxDecoration(
-                  color: AppColor.cream,
-                  borderRadius:
-                  BorderRadius.vertical(top: Radius.circular(30)),
+              child: actions.isEmpty
+                  ? const Center(child: _EmptyState())
+                  : ListView(
+                padding: EdgeInsets.fromLTRB(
+                  16,
+                  20,
+                  16,
+                  12,
                 ),
-                child: ClipRRect(
-                  borderRadius:
-                  const BorderRadius.vertical(top: Radius.circular(30)),
-                  child: Column(
-                    children: [
-                      Expanded(
-                        child: ListView(
-                          padding: const EdgeInsets.fromLTRB(20, 26, 20, 12),
-                          children: [
-                            if (actions.isNotEmpty) ...[
-                               Text(
-                                'Quick Actions',
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColor.navy,
-                                ),
-                              ),
-                              const SizedBox(height: 14),
-                              for (final a in actions) ...[
-                                _ActionCard(action: a),
-                                const SizedBox(height: 12),
-                              ],
-                            ] else
-                              const _EmptyState(),
-                          ],
-                        ),
-                      ),
+                children: [
+                  const Text(
+                    'Quick Actions',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: AppColor.heading,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  for (final a in actions) ...[
+                    _ActionCard(action: a),
+                    const SizedBox(height: 10),
+                  ],
+                ],
+              ),
+            ),
 
-                      // Logout button
-                      Padding(
-                        padding: EdgeInsets.fromLTRB(
-                          20,
-                          8,
-                          20,
-                          16 + media.padding.bottom,
-                        ),
-                        child: SizedBox(
-                          width: double.infinity,
-                          child: OutlinedButton.icon(
-                            onPressed: _confirmLogout,
-                            icon: const Icon(Icons.logout_rounded, size: 20),
-                            label: const Text(
-                              'Logout',
-                              style: TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: Colors.red.shade600,
-                              backgroundColor: Colors.white,
-                              side: BorderSide(
-                                color: Colors.red.shade200,
-                              ),
-                              padding:
-                              const EdgeInsets.symmetric(vertical: 14),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
+            // ---------- Logout ----------
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                16,
+                8,
+                16,
+                16 + media.padding.bottom,
+              ),
+              child: SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: _confirmLogout,
+                  icon: const Icon(Icons.logout_rounded, size: 20),
+                  label: const Text(
+                    'Logout',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.red.shade600,
+                    backgroundColor: AppColor.surface,
+                    side: BorderSide(color: Colors.red.shade200),
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
                   ),
                 ),
               ),
@@ -757,40 +673,31 @@ class _ActionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: Colors.white,
-      borderRadius: BorderRadius.circular(18),
-      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: const BorderSide(color: AppColor.border),
+      ),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
-        borderRadius: BorderRadius.circular(18),
         onTap: action.onTap,
-        child: Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: AppColor.navy.withOpacity(0.06)),
-            boxShadow: [
-              BoxShadow(
-                color: AppColor.navy.withOpacity(0.05),
-                blurRadius: 14,
-                offset: const Offset(0, 5),
-              ),
-            ],
-          ),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
           child: Row(
             children: [
               Container(
-                width: 52,
-                height: 52,
+                width: 48,
+                height: 48,
                 decoration: BoxDecoration(
-                  gradient:  LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [AppColor.dustyRose, AppColor.secondary],
-                  ),
-                  borderRadius: BorderRadius.circular(14),
+                  color: AppColor.card,
+                  borderRadius: BorderRadius.circular(12),
                 ),
-                child: Icon(action.icon, color: Colors.white, size: 26),
+                child: Icon(
+                  action.icon,
+                  color: AppColor.iconPrimary,
+                  size: 25,
+                ),
               ),
-              const SizedBox(width: 16),
+              const SizedBox(width: 14),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -798,29 +705,107 @@ class _ActionCard extends StatelessWidget {
                     Text(
                       action.label,
                       style: const TextStyle(
-                        fontSize: 16,
+                        fontSize: 15,
                         fontWeight: FontWeight.w700,
-                        color: AppColor.navy,
+                        color: AppColor.heading,
                       ),
                     ),
                     const SizedBox(height: 3),
                     Text(
                       action.caption,
-                      style: TextStyle(
+                      style: const TextStyle(
                         fontSize: 12.5,
-                        color: Colors.grey.shade600,
+                        color: Colors.black54,
                       ),
                     ),
                   ],
                 ),
               ),
-              Icon(
-                Icons.arrow_forward_ios_rounded,
-                size: 16,
-                color: AppColor.navy.withOpacity(0.35),
+              const SizedBox(width: 8),
+              const Icon(
+                Icons.chevron_right_rounded,
+                color: Colors.black54,
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class AdminJobworkersBanner extends StatelessWidget {
+  const AdminJobworkersBanner({
+    required this.title,
+    required this.value,
+  });
+
+  final String title;
+  final String value;
+
+  static const _gold = Color(0xFFB8892D);
+  static const _grey = Color(0xFF6B7280);
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      elevation: 3,
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: const Color(0xFFE5E7EB)),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.05),
+              blurRadius: 12,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                color: AppColor.border,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Icon(Icons.groups_rounded, color: AppColor.goldDark, size: 26),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Text(
+                title,
+                style: TextStyle(
+                  fontFamily: FontFamily.semiBold,
+                  fontSize: 14,
+                  color: _grey,
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Text(
+              value,
+              style: TextStyle(
+                fontFamily: FontFamily.bold,
+                fontSize: 28,
+                color: AppColor.black,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Container(
+              width: 4,
+              height: 32,
+              decoration: BoxDecoration(
+                color: _gold,
+                borderRadius: BorderRadius.circular(4),
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -871,35 +856,100 @@ class _EmptyState extends StatelessWidget {
 
 void _confirmLogout() {
   Get.dialog(
-    AlertDialog(
-      backgroundColor: Colors.white,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-      title:  Text(
-        'Logout',
-        style: TextStyle(fontWeight: FontWeight.w700, color: AppColor.navy),
-      ),
-      content: const Text('Are you sure you want to logout?'),
-      actions: [
-        TextButton(
-          onPressed: () => Get.back(),
-          child:  Text('Cancel', style: TextStyle(color: AppColor.navy)),
-        ),
-        ElevatedButton(
-          onPressed: () {
-            Get.back();
-            _logout();
-          },
-          style: ElevatedButton.styleFrom(
-            backgroundColor: AppColor.gold,
-            foregroundColor: Colors.white,
-            elevation: 0,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10),
+    Dialog(
+      backgroundColor: AppColor.surface,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 32),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 56,
+              height: 56,
+              decoration: BoxDecoration(
+                color: Colors.red.shade50,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.logout_rounded,
+                color: Colors.red.shade600,
+                size: 26,
+              ),
             ),
-          ),
-          child: const Text('Logout'),
+            const SizedBox(height: 16),
+            Text(
+              'Logout',
+              style: TextStyle(
+                fontFamily: FontFamily.bold,
+                fontSize: 18,
+                color: AppColor.heading,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Are you sure you want to logout?',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontFamily: FontFamily.regular,
+                fontSize: 14,
+                color: Colors.black54,
+              ),
+            ),
+            const SizedBox(height: 22),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () => Get.back(),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColor.heading,
+                      side: const BorderSide(color: AppColor.border),
+                      minimumSize: const Size.fromHeight(46),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    child: Text(
+                      'Cancel',
+                      style: TextStyle(
+                        fontFamily: FontFamily.semiBold,
+                        fontSize: 14,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: ElevatedButton(
+                    onPressed: () {
+                      Get.back();
+                      _logout();
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.red.shade600,
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      minimumSize: const Size.fromHeight(46),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    child: Text(
+                      'Logout',
+                      style: TextStyle(
+                        fontFamily: FontFamily.semiBold,
+                        fontSize: 14,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
         ),
-      ],
+      ),
     ),
   );
 }

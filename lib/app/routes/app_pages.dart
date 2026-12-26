@@ -10,7 +10,9 @@ import '../modules/company_code/views/company_code_view.dart';
 import '../modules/job-work/bindings/job_work_binding.dart';
 import '../modules/job-work/bindings/job_work_return_binding.dart';
 import '../modules/job-work/bindings/job_work_verify_binding.dart';
+import '../modules/job-work/bindings/pending_purchase_verify_bindings.dart';
 import '../modules/job-work/views/job_work_view.dart';
+import '../modules/job-work/views/pending_purchase_recevied_verify_view.dart';
 import '../modules/login/bindings/login_binding.dart';
 import '../modules/login/views/login_view.dart';
 import '../modules/employee/bindings/employee_list_binding.dart';
@@ -96,6 +98,11 @@ class AppPages {
       name: _Paths.FACE_ENROLL,
       page: () => const FaceEnrollView(),
       binding: FaceEnrollBinding(),
+    ),
+    GetPage(
+      name: _Paths.PENDING_PURCHASE_RECEVIED_VERIFY,
+      page: () => const PendingPurchaseReceviedVerifyView(),
+      binding: PendingPurchaseVerifyBindings(),
     ),
   ];
 }

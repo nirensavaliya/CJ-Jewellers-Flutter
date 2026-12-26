@@ -8,6 +8,7 @@ import 'package:cj_jewellers/app/commons/all.dart';
 import 'package:cj_jewellers/app/modules/bottom_bar/model/get_item_list.dart';
 import 'package:cj_jewellers/app/modules/job-work/controllers/job_work_controller.dart';
 import 'package:cj_jewellers/app/modules/job-work/model/jobwork_issue_line.dart';
+import 'package:cj_jewellers/app/modules/job-work/model/purchase_received_jobwork_model.dart';
 
 import '../../../commons/preview_image.dart';
 
@@ -107,7 +108,7 @@ class AddJobWorkView extends GetView<JobWorkController> {
                       ),
                     ),
                     child: Text(
-                      'Select one or more categories',
+                      'Select one or more items',
                       style: TextStyle(
                         color: AppColor.navy.withOpacity(0.45),
                         fontFamily: FontFamily.medium,
@@ -1420,19 +1421,31 @@ class _CategoryMultiSelectSheetState extends State<_CategoryMultiSelectSheet> {
   void initState() {
     super.initState();
     final c = Get.find<JobWorkController>();
-    // Add Item: selection blank, taaki same category dobara pick ho sake
+    // Add Item: selection blank, taaki already added purchase item hide ho sake
     _selected = widget.append
         ? <int>{}
-        : Set<int>.from(c.selectedCategoryIds);
+        : Set<int>.from(c.selectedPurchaseDetailIds);
+  }
+
+  String _fmtQty(num value) {
+    if (value == value.roundToDouble()) return value.round().toString();
+    return value.toString();
   }
 
   @override
   Widget build(BuildContext context) {
     final controller = Get.find<JobWorkController>();
     final q = _query.trim().toLowerCase();
-    final list = controller.categories.where((c) {
+    final alreadyAdded = controller.selectedPurchaseDetailIds;
+    final list = controller.purchaseItems.where((item) {
+      if (widget.append && alreadyAdded.contains(item.purchaseDetailId)) {
+        return false;
+      }
       if (q.isEmpty) return true;
-      return c.jobworkCategoryName.toLowerCase().contains(q);
+      return item.jobworkCategory.toLowerCase().contains(q) ||
+          item.supplierName.toLowerCase().contains(q) ||
+          item.supplierVoucherNo.toLowerCase().contains(q) ||
+          _fmtQty(item.qty).contains(q);
     }).toList();
 
     return Container(
@@ -1472,7 +1485,7 @@ class _CategoryMultiSelectSheetState extends State<_CategoryMultiSelectSheet> {
                 TextField(
                   onChanged: (v) => setState(() => _query = v),
                   decoration: InputDecoration(
-                    hintText: 'Search category...',
+                    hintText: 'Search item...',
                     prefixIcon: const Icon(Icons.search, color: AppColor.goldDark),
                     filled: true,
                     fillColor: Colors.white,
@@ -1489,26 +1502,26 @@ class _CategoryMultiSelectSheetState extends State<_CategoryMultiSelectSheet> {
                   child: list.isEmpty
                       ? const Padding(
                     padding: EdgeInsets.all(24),
-                    child: Text('No categories found'),
+                    child: Text('No items found'),
                   )
-                      : ListView.builder(
+                      : ListView.separated(
                     shrinkWrap: true,
                     itemCount: list.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 8),
                     itemBuilder: (_, i) {
-                      final cat = list[i];
+                      final item = list[i];
                       final checked =
-                      _selected.contains(cat.jobworkCategoryId);
-                      return CheckboxListTile(
-                        value: checked,
-                        activeColor: AppColor.navy,
-                        title: Text(cat.jobworkCategoryName),
-                        controlAffinity: ListTileControlAffinity.leading,
+                          _selected.contains(item.purchaseDetailId);
+                      return _PurchaseItemTile(
+                        item: item,
+                        checked: checked,
+                        qtyText: _fmtQty(item.qty),
                         onChanged: (v) {
                           setState(() {
                             if (v == true) {
-                              _selected.add(cat.jobworkCategoryId);
+                              _selected.add(item.purchaseDetailId);
                             } else {
-                              _selected.remove(cat.jobworkCategoryId);
+                              _selected.remove(item.purchaseDetailId);
                             }
                           });
                         },
@@ -1546,6 +1559,113 @@ class _CategoryMultiSelectSheetState extends State<_CategoryMultiSelectSheet> {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _PurchaseItemTile extends StatelessWidget {
+  const _PurchaseItemTile({
+    required this.item,
+    required this.checked,
+    required this.qtyText,
+    required this.onChanged,
+  });
+
+  final PurchaseReceivedJobworkData item;
+  final bool checked;
+  final String qtyText;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: checked ? AppColor.gold.withOpacity(0.12) : Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(
+          color: checked ? AppColor.gold : AppColor.goldDark.withOpacity(0.20),
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => onChanged(!checked),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(8, 10, 12, 10),
+          child: Row(
+            children: [
+              Checkbox(
+                value: checked,
+                activeColor: AppColor.navy,
+                visualDensity: VisualDensity.compact,
+                onChanged: (v) => onChanged(v == true),
+              ),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: item.hasImage
+                    ? Image.network(
+                        item.imageUrl,
+                        width: 52,
+                        height: 52,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => _thumbPlaceholder(),
+                      )
+                    : _thumbPlaceholder(),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      item.jobworkCategory,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontFamily: FontFamily.semiBold,
+                        fontSize: 14,
+                        color: AppColor.navy,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      item.supplierName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: Colors.black54,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Qty: $qtyText',
+                      style: TextStyle(
+                        fontFamily: FontFamily.medium,
+                        fontSize: 12,
+                        color: AppColor.goldDark,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _thumbPlaceholder() {
+    return Container(
+      width: 52,
+      height: 52,
+      color: Colors.black12,
+      alignment: Alignment.center,
+      child: Icon(
+        Icons.image_outlined,
+        color: AppColor.navy.withOpacity(0.35),
+        size: 22,
       ),
     );
   }

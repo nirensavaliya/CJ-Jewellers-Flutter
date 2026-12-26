@@ -134,6 +134,7 @@ class JobworkIssueData {
 class JobworkIssueDetail {
   int jobworkIssueDetId;
   int jobworkCategoryId;
+  int purchaseDetailId;
   String jobworkCategory;
   num number;
   num pcs;
@@ -157,6 +158,7 @@ class JobworkIssueDetail {
   JobworkIssueDetail({
     this.jobworkIssueDetId = 0,
     this.jobworkCategoryId = 0,
+    this.purchaseDetailId = 0,
     this.jobworkCategory = '',
     this.number = 0,
     this.pcs = 0,
@@ -179,6 +181,7 @@ class JobworkIssueDetail {
     return JobworkIssueDetail(
       jobworkIssueDetId: (json['jobworkIssueDetId'] as num?)?.toInt() ?? 0,
       jobworkCategoryId: (json['jobworkCategoryId'] as num?)?.toInt() ?? 0,
+      purchaseDetailId: (json['purchaseDetailId'] as num?)?.toInt() ?? 0,
       jobworkCategory: json['jobworkCategory']?.toString() ?? '',
       number: (json['number'] as num?) ?? 0,
       pcs: (json['pcs'] as num?) ?? 0,
